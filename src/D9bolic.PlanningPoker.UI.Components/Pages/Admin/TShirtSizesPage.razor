@@ -1,0 +1,103 @@
+@page "/poker/tshirt-sizes"
+@attribute [Authorize(Roles = "Admin")]
+@using D9bolic.PlanningPoker.API.Client
+@using D9bolic.PlanningPoker.UI.Blazor.Client.Services
+@inject ITShirtSizeService TShirtSizeService
+@inject ISnackbar Snackbar
+
+<PageTitle>T-Shirt Sizes</PageTitle>
+
+<MudToolBar>
+    <MudText Typo="Typo.h5" Class="mr-4">T-Shirt Sizes</MudText>
+    <MudButton StartIcon="@Icons.Material.Filled.Add"
+               Variant="Variant.Filled"
+               Color="Color.Primary"
+               OnClick="AddSize">
+        New size
+    </MudButton>
+</MudToolBar>
+
+@if (_isLoading)
+{
+    <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="my-4" />
+}
+else
+{
+    <MudTable Items="@_sizes" Hover="true" Breakpoint="Breakpoint.Sm" Dense="true">
+        <HeaderContent>
+            <MudTh>Name</MudTh>
+            <MudTh>Display Name</MudTh>
+            <MudTh>Jira Story Points</MudTh>
+            <MudTh>Min SP</MudTh>
+            <MudTh>Max SP</MudTh>
+            <MudTh>Actions</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Name">@context.Name</MudTd>
+            <MudTd DataLabel="Display Name">@context.DisplayName</MudTd>
+            <MudTd DataLabel="Jira Story Points">@context.JiraStoryPoints</MudTd>
+            <MudTd DataLabel="Min SP">@context.MinJiraStoryPoints</MudTd>
+            <MudTd DataLabel="Max SP">@context.MaxJiraStoryPoints</MudTd>
+            <MudTd DataLabel="Actions">
+                <MudIconButton Icon="@Icons.Material.Filled.Edit"
+                               Size="Size.Small"
+                               aria-label="edit"
+                               OnClick="@(() => EditSize(context))" />
+                <MudIconButton Icon="@Icons.Material.Filled.Delete"
+                               Size="Size.Small"
+                               Color="Color.Error"
+                               aria-label="delete"
+                               OnClick="@(() => DeleteSize(context))" />
+            </MudTd>
+        </RowTemplate>
+        <NoRecordsContent>
+            <MudText>No T-Shirt sizes found.</MudText>
+        </NoRecordsContent>
+    </MudTable>
+}
+
+@code {
+    private List<TShirtSize> _sizes = new();
+    private bool _isLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadSizes();
+    }
+
+    private async Task LoadSizes()
+    {
+        _isLoading = true;
+        try
+        {
+            _sizes = (await TShirtSizeService.GetTShirtSizes()).ToList();
+        }
+        catch
+        {
+            _sizes = new();
+            Snackbar.Add("Failed to load T-Shirt sizes", Severity.Error);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task AddSize()
+    {
+        var size = await TShirtSizeService.CreateTShirtSize();
+        if (size is not null)
+            _sizes.Add(size);
+    }
+
+    private async Task EditSize(TShirtSize size)
+    {
+        await TShirtSizeService.UpdateTShirtSize(size);
+    }
+
+    private async Task DeleteSize(TShirtSize size)
+    {
+        if (await TShirtSizeService.TryDeleteTShirtSize(size))
+            _sizes.Remove(size);
+    }
+}

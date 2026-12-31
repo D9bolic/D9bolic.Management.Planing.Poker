@@ -1,0 +1,18 @@
+<Router AppAssembly="@typeof(Program).Assembly"
+        AdditionalAssemblies="new[] { typeof(D9bolic.PlanningPoker.UI.Blazor.Client.Pages.Index).Assembly }">
+    <Found Context="routeData">
+        <RequireScope Scope="planningpoker.api">
+            <AuthorizeRouteView RouteData="@routeData" DefaultLayout="@typeof(Shared.MainLayout)">
+                <NotAuthorized>
+                    <RedirectToLogin/>
+                </NotAuthorized>
+            </AuthorizeRouteView>
+            <FocusOnNavigate RouteData="@routeData" Selector="h1" />
+        </RequireScope>
+    </Found>
+    <NotFound>
+        <LayoutView Layout="@typeof(Shared.MainLayout)">
+            <NotFound404 />
+        </LayoutView>
+    </NotFound>
+</Router>

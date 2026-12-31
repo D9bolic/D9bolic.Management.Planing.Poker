@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <!-- CS0168/SYSLIB0051: emitted by the source generator into obj/; not actionable here.
+             MA* rules: Meziantou analyzer fires on generated partial class stubs.
+             EnableGenerateDocumentationFile: IDE0005 advisory; no XML docs for client stub. -->
+        <NoWarn>$(NoWarn);CS0168;SYSLIB0051;MA0002;MA0004;MA0006;MA0015;MA0048;EnableGenerateDocumentationFile</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Bcl.AsyncInterfaces"  />
+        <PackageReference Include="Newtonsoft.Json"  />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\..\Api.Client\src\D9bolic.API.Client.Contracts\D9bolic.API.Client.Contracts.csproj" OutputItemType="Analyzer" />
+        <ProjectReference Include="..\..\..\Api.Client\src\D9bolic.API.Client.Generator.Contracts\D9bolic.API.Client.Generator.Contracts.csproj" OutputItemType="Analyzer" ExcludeAssets="All" PrivateAssets="All" />
+        <ProjectReference Include="..\..\..\Api.Client\src\D9bolic.API.Client.Generator.Serialization.JSON.NewtSoft\D9bolic.API.Client.Generator.Serialization.JSON.NewtSoft.csproj" OutputItemType="Analyzer" ExcludeAssets="All" PrivateAssets="All" />
+        <ProjectReference Include="..\..\..\Api.Client\src\D9bolic.API.Client.Generator.Utils\D9bolic.API.Client.Generator.Utils.csproj" OutputItemType="Analyzer" ExcludeAssets="All" PrivateAssets="All" />
+        <ProjectReference Include="..\..\..\Api.Client\src\D9bolic.API.Client.Generator\D9bolic.API.Client.Generator.csproj" OutputItemType="Analyzer" ExcludeAssets="All" PrivateAssets="All" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <AdditionalFiles Include="*.client" />
+        <AdditionalFiles Include="*.client.nswag" />
+        <None Remove="*.client" />
+        <None Remove="*.client.nswag" />
+    </ItemGroup>
+
+</Project>

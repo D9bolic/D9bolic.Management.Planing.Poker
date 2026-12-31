@@ -1,0 +1,219 @@
+@using D9bolic.PlanningPoker.API.Client
+@using D9bolic.PlanningPoker.UI.Blazor.Client.Services
+@using SessionTicketDto = D9bolic.PlanningPoker.Voting.Contracts.SessionTicketDto
+@inject ITicketService TicketService
+@inject ISnackbar Snackbar
+@inject IPlanningPokerHubService Hub
+@inject IEstimationSessionCoordinator Coordinator
+@implements IAsyncDisposable
+
+@* Highlight rule: the row matching _selectedTicketId gets a thick primary-coloured
+   left border + tinted background so the admin can see which ticket the lobby is
+   currently estimating. Plain inline CSS keeps it scoped to this component. *@
+<style>
+    .ticket-row-selected {
+        background-color: var(--mud-palette-primary-hover);
+        border-left: 3px solid var(--mud-palette-primary);
+    }
+</style>
+
+@if (_isLoading)
+{
+    <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="my-4" />
+}
+else if (!_tickets.Any())
+{
+    @* Empty state with clear messaging *@
+    <div class="d-flex flex-column align-center pa-8">
+        <MudIcon Icon="@Icons.Material.Outlined.Assignment"
+                 Color="Color.Default"
+                 Style="font-size: 4rem; opacity: 0.3;" />
+        <MudText Typo="Typo.h6" Class="mt-4" Align="Align.Center">No tickets yet</MudText>
+        <MudText Typo="Typo.body2" Class="mt-1" Align="Align.Center" Color="Color.Secondary">
+            Add tickets from the admin panel to start estimating.
+        </MudText>
+    </div>
+}
+else
+{
+    @* Scroll container: caps height so 100+ tickets don't push page content off-screen. *@
+    <div class="ticket-list-scroll-container">
+        <MudList T="Ticket" Dense="true">
+            @foreach (var ticket in _tickets)
+            {
+                <MudListItem T="Ticket"
+                             Value="ticket"
+                             Class="@(ticket.Id == _selectedTicketId ? "ticket-row-selected" : null)"
+                             OnClick="@(() => OpenSession(ticket))">
+                    @* Two-column grid keeps chip in a fixed-width left column so all
+                       badges align vertically regardless of chip label length. *@
+                    <div class="ticket-row-grid">
+                        <div class="ticket-row-chip-column">
+                            @if (ticket.Estimation is not null)
+                            {
+                                @* Green chip: ticket has been estimated *@
+                                <MudChip T="string"
+                                         Size="Size.Small"
+                                         Color="Color.Success"
+                                         Icon="@Icons.Material.Filled.CheckCircle">
+                                    Estimated
+                                </MudChip>
+                            }
+                            else
+                            {
+                                @* Grey chip: estimation pending *@
+                                <MudChip T="string"
+                                         Size="Size.Small"
+                                         Color="Color.Default"
+                                         Icon="@Icons.Material.Filled.RadioButtonUnchecked">
+                                    Pending
+                                </MudChip>
+                            }
+                        </div>
+                        <div class="ticket-row-title-column">
+                            <MudText Typo="Typo.body2">
+                                @* Link the key to Jira; use JiraTicketKey when populated, fallback to JiraTicketId *@
+                                @{
+                                    var jiraKey = !string.IsNullOrWhiteSpace(ticket.JiraTicketKey)
+                                        ? ticket.JiraTicketKey
+                                        : ticket.JiraTicketId;
+                                }
+                                <strong>
+                                    <MudLink Href="@($"https://jira.example.com/browse/{jiraKey}")"
+                                             Target="_blank"
+                                             Underline="Underline.Hover"
+                                             Color="Color.Primary">@jiraKey</MudLink>
+                                </strong>
+                                @if (!string.IsNullOrWhiteSpace(ticket.JiraTicketName))
+                                {
+                                    <span> — @ticket.JiraTicketName</span>
+                                }
+                            </MudText>
+                        </div>
+                    </div>
+                </MudListItem>
+            }
+        </MudList>
+    </div>
+}
+
+@code {
+    /// <summary>
+    /// When <c>true</c>, the panel loads tickets via <c>GET /Tickets</c> (the admin global
+    /// queue — all owners).  When <c>false</c> (default and Lead path), the panel loads via
+    /// <c>GET /Tickets/Unestimated/Mine</c> so that only the caller's own tickets are shown.
+    /// </summary>
+    [Parameter] public bool UseGlobalQueue { get; set; }
+
+    private static readonly TimeSpan QueueRefreshInterval = TimeSpan.FromMinutes(5);
+
+    private List<Ticket> _tickets = new();
+    private bool _isLoading = true;
+    private bool _isOpening;
+    private int? _selectedTicketId;
+    private PeriodicTimer? _refreshTimer;
+    private CancellationTokenSource? _refreshCancellation;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Hub.OnTicketSelected += HandleTicketSelected;
+        Coordinator.QueueChanged += HandleQueueChanged;
+
+        _isLoading = true;
+        try
+        {
+            _tickets = await LoadTicketsAsync();
+        }
+        catch (Exception ex)
+        {
+            _tickets = new();
+            Snackbar.Add($"Failed to load tickets: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+
+        _refreshCancellation = new CancellationTokenSource();
+        _refreshTimer = new PeriodicTimer(QueueRefreshInterval);
+        _ = RefreshPeriodicallyAsync(_refreshTimer, _refreshCancellation.Token);
+    }
+
+    private async Task<List<Ticket>> LoadTicketsAsync()
+    {
+        var tickets = UseGlobalQueue
+            ? await TicketService.GetTickets()
+            : await TicketService.GetMyTickets();
+        return tickets.ToList();
+    }
+
+    private async Task RefreshPeriodicallyAsync(PeriodicTimer refreshTimer, CancellationToken ct)
+    {
+        try
+        {
+            while (await refreshTimer.WaitForNextTickAsync(ct))
+                await HandleQueueChanged();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private async Task HandleQueueChanged()
+    {
+        await InvokeAsync(async () =>
+        {
+            try
+            {
+                _tickets = await LoadTicketsAsync();
+            }
+            catch
+            {
+                return;
+            }
+
+            StateHasChanged();
+        });
+    }
+
+    /// <summary>
+    /// Opens the voting session for <paramref name="ticket"/> on the hub with the ticket info and
+    /// T-shirt deck from the local API; the hub then broadcasts the selection to the lobby.
+    /// </summary>
+    private async Task OpenSession(Ticket ticket)
+    {
+        if (_isOpening)
+            return;
+
+        _isOpening = true;
+        try
+        {
+            await Coordinator.OpenSessionAsync(ticket);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Could not open the session: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isOpening = false;
+        }
+    }
+
+    private Task HandleTicketSelected(SessionTicketDto ticket)
+    {
+        _selectedTicketId = ticket.TicketId;
+        return InvokeAsync(StateHasChanged);
+    }
+
+    /// <summary>Stops the periodic refresh and unsubscribes from hub and coordinator events.</summary>
+    public ValueTask DisposeAsync()
+    {
+        Hub.OnTicketSelected -= HandleTicketSelected;
+        Coordinator.QueueChanged -= HandleQueueChanged;
+        _refreshCancellation?.Cancel();
+        _refreshCancellation?.Dispose();
+        _refreshTimer?.Dispose();
+        return ValueTask.CompletedTask;
+    }
+}

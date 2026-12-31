@@ -1,0 +1,37 @@
+/* Scoped styles for TicketListPanel */
+
+/* Scrollable container wrapping MudList so the ticket list doesn't
+   push page content off-screen when 100+ tickets are loaded.
+   The 220px offset accounts for the site header + page toolbar + tab bar. */
+.ticket-list-scroll-container {
+    max-height: calc(100vh - 220px);
+    overflow-y: auto;
+}
+
+/* Each ticket row uses a two-column CSS grid:
+   - Left column: fixed-width chip so all badges align in one straight column.
+   - Right column: flexible title text that wraps internally rather than
+     pushing the chip to the next line. */
+.ticket-row-grid {
+    display: grid;
+    grid-template-columns: 100px 1fr;
+    align-items: start;
+    gap: 4px;
+    width: 100%;
+}
+
+/* Chip wrapper: prevents the chip from shrinking below the column width
+   and keeps it vertically centred with the first line of the title. */
+.ticket-row-chip-column {
+    display: flex;
+    align-items: center;
+    min-width: 100px;
+}
+
+/* Title column: allow long ticket names to wrap naturally without
+   overflowing or forcing the chip column to resize. */
+.ticket-row-title-column {
+    overflow-wrap: break-word;
+    word-break: break-word;
+    min-width: 0; /* required for grid children to respect column boundary */
+}

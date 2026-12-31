@@ -1,0 +1,26 @@
+@using D9bolic.PlanningPoker.API.Client
+
+<ModelDialog Model="@Model" Title="@Title" Icon="@Icon">
+    <div style="width: 500px">
+        <MudTextField Label="Name" @bind-Value="Model.Name"
+                      HelperText="Short code, e.g. XS, S, M, L, XL" />
+    </div>
+    <div style="width: 500px">
+        <MudTextField Label="Display Name" @bind-Value="Model.DisplayName" />
+    </div>
+    <div style="width: 500px">
+        <MudNumericField T="int" Label="Jira Story Points" @bind-Value="Model.JiraStoryPoints" Min="0" />
+    </div>
+    <div style="width: 500px">
+        <MudNumericField T="int" Label="Min Story Points" @bind-Value="Model.MinJiraStoryPoints" Min="0" />
+    </div>
+    <div style="width: 500px">
+        <MudNumericField T="int" Label="Max Story Points" @bind-Value="Model.MaxJiraStoryPoints" Min="0" />
+    </div>
+</ModelDialog>
+
+@code {
+    [Parameter] public string Title { get; set; } = null!;
+    [Parameter] public string Icon { get; set; } = null!;
+    [Parameter] public TShirtSize Model { get; set; } = null!;
+}

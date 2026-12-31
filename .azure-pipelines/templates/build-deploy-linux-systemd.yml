@@ -1,0 +1,46 @@
+parameters:
+  - name: artifactName
+    type: string
+  - name: serviceName
+    type: string
+  - name: binaryName
+    type: string
+  - name: deployDir
+    type: string
+
+# Self-hosted VM agent — deploy-only. Build runs separately on a hosted
+# `Azure Pipelines` agent (see build-publish-hosted.yml). VM gets only the
+# already-published artifact, so the small VM (1 vCPU/4 GB) doesn't have to
+# `dotnet publish`. Caller-pipeline declares `pool: { name: VM }` for this job.
+steps:
+  - checkout: none
+
+  - task: DownloadPipelineArtifact@2
+    displayName: 'Download artifact: ${{ parameters.artifactName }}'
+    inputs:
+      artifact: '${{ parameters.artifactName }}'
+      path: '$(Pipeline.Workspace)/${{ parameters.artifactName }}'
+
+  - script: |
+      set -e
+      sudo systemctl stop ${{ parameters.serviceName }} || true
+      sudo rm -rf ${{ parameters.deployDir }}/*
+      sudo cp -r "$(Pipeline.Workspace)/${{ parameters.artifactName }}/." ${{ parameters.deployDir }}/
+      sudo chown -R D9bolic:D9bolic ${{ parameters.deployDir }}
+      sudo chmod +x ${{ parameters.deployDir }}/${{ parameters.binaryName }}
+      sudo systemctl start ${{ parameters.serviceName }}
+      sleep 5
+      sudo systemctl status ${{ parameters.serviceName }} --no-pager
+    displayName: 'Deploy & restart systemd service'
+
+  # The deploy job runs `checkout: none`, which disables the agent's built-in
+  # workspace cleaning (clean is bound to the checkout step). On this self-hosted
+  # VM agent `$(Pipeline.Workspace)` therefore persists between runs, so every
+  # DownloadPipelineArtifact accumulates another self-contained linux-x64 payload
+  # (bundled .NET runtime, tens-to-hundreds of MB) and eventually fills the disk.
+  # Reclaim the staging copy here. Runs even if the deploy step failed so a
+  # broken run still frees its artifact; failures here never fail the deploy.
+  - script: |
+      rm -rf "$(Pipeline.Workspace)/${{ parameters.artifactName }}" || true
+    displayName: 'Clean up downloaded artifact (free agent _work)'
+    condition: always()

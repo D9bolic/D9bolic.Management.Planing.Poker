@@ -1,0 +1,118 @@
+parameters:
+  - name: artifactName
+    type: string
+  - name: serviceName
+    type: string
+  - name: deployDir
+    type: string
+  # Executable name inside deployDir; defaults to '<serviceName>.exe'. Set it when the
+  # project was renamed but the Windows service name must stay stable.
+  - name: exeName
+    type: string
+    default: ''
+
+# Self-hosted Local agent — deploy-only. Build runs separately on a hosted
+# `Azure Pipelines` agent (see build-publish-hosted.yml). The Local agent
+# gets only the already-published artifact and just stops the service,
+# robocopies, and starts it.
+steps:
+  - checkout: none
+
+  - task: DownloadPipelineArtifact@2
+    displayName: 'Download artifact: ${{ parameters.artifactName }}'
+    inputs:
+      artifact: '${{ parameters.artifactName }}'
+      path: '$(Pipeline.Workspace)\${{ parameters.artifactName }}'
+
+  - task: PowerShell@2
+    displayName: 'Stop Windows service (if exists)'
+    inputs:
+      targetType: inline
+      script: |
+        $svc = Get-Service -Name "${{ parameters.serviceName }}" -ErrorAction SilentlyContinue
+        if ($null -eq $svc) {
+          Write-Host "Service '${{ parameters.serviceName }}' not installed yet — skip Stop."
+        } elseif ($svc.Status -ne 'Stopped') {
+          Stop-Service -Name "${{ parameters.serviceName }}" -Force
+          Start-Sleep -Seconds 3
+        }
+
+  - task: PowerShell@2
+    displayName: 'Robocopy artifacts to deploy directory'
+    inputs:
+      targetType: inline
+      script: |
+        # /XF keeps machine-owned config overlays (never shipped in artifacts)
+        # out of the mirror so /MIR does not delete them from the deploy dir.
+        robocopy "$(Pipeline.Workspace)\${{ parameters.artifactName }}" "${{ parameters.deployDir }}" /MIR /NP /NFL /NDL /XF appsettings.local.json appsettings.UAT.json
+        # robocopy exit codes < 8 indicate success (0=no change, 1=copied, 2=extra, 4=mismatched, etc.)
+        if ($LASTEXITCODE -ge 8) { exit 1 } else { exit 0 }
+
+  - task: PowerShell@2
+    displayName: 'Fix native DLL search path for LocalSystem'
+    inputs:
+      targetType: inline
+      script: |
+        # Framework-dependent publish puts win-x64 native DLLs under runtimes\win-x64\native\.
+        # LocalSystem (Session 0) does not add that path to the DLL search order, so
+        # Microsoft.Data.SqlClient and System.ServiceProcess fail to load their native components.
+        # Copying to the deploy root fixes the issue for any Windows service account.
+        $dir = "${{ parameters.deployDir }}"
+        $sni = Join-Path $dir "runtimes\win-x64\native\Microsoft.Data.SqlClient.SNI.dll"
+        if (Test-Path $sni) { Copy-Item $sni $dir -Force; Write-Host "Copied SqlClient.SNI.dll" }
+        $sni2 = Join-Path $dir "runtimes\win-x64\native\sni.dll"
+        if (Test-Path $sni2) { Copy-Item $sni2 $dir -Force; Write-Host "Copied sni.dll" }
+        $svc = Join-Path $dir "runtimes\win\lib\net10.0\System.ServiceProcess.ServiceController.dll"
+        if (Test-Path $svc) { Copy-Item $svc $dir -Force; Write-Host "Copied ServiceController.dll" }
+
+  - task: PowerShell@2
+    displayName: 'Install Windows service (if missing)'
+    inputs:
+      targetType: inline
+      script: |
+        $exeName = "${{ coalesce(parameters.exeName, format('{0}.exe', parameters.serviceName)) }}"
+        $binPath = Join-Path "${{ parameters.deployDir }}" $exeName
+        if (-not (Test-Path $binPath)) {
+          Write-Error "Binary not found at $binPath - cannot create or repoint service."
+          exit 1
+        }
+        $svc = Get-Service -Name "${{ parameters.serviceName }}" -ErrorAction SilentlyContinue
+        if ($null -ne $svc) {
+          # Repoint an existing service whose binary path drifted (e.g. after an exe rename).
+          $current = (Get-CimInstance Win32_Service -Filter "Name='${{ parameters.serviceName }}'").PathName.Trim('"')
+          if ($current -ine $binPath) {
+            Write-Host "Repointing service '${{ parameters.serviceName }}': $current -> $binPath"
+            & sc.exe config "${{ parameters.serviceName }}" binPath= "`"$binPath`""
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } else {
+            Write-Host "Service '${{ parameters.serviceName }}' already installed - skip create."
+          }
+          exit 0
+        }
+        Write-Host "Creating service '${{ parameters.serviceName }}' -> $binPath"
+        & sc.exe create "${{ parameters.serviceName }}" binPath= "`"$binPath`"" start= auto
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        & sc.exe failure "${{ parameters.serviceName }}" actions= restart/60000/restart/60000/""/60000 reset= 86400
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  - task: PowerShell@2
+    displayName: 'Start Windows service'
+    inputs:
+      targetType: inline
+      script: |
+        Start-Service -Name "${{ parameters.serviceName }}"
+
+  # The deploy job runs `checkout: none`, which disables the agent's built-in
+  # workspace cleaning (clean is bound to the checkout step). On this self-hosted
+  # Local agent `$(Pipeline.Workspace)` therefore persists between runs, so every
+  # DownloadPipelineArtifact accumulates another copy of the published payload and
+  # eventually fills the disk. Reclaim the staging copy here. condition: always()
+  # so a failed deploy still frees its artifact; SilentlyContinue so cleanup can
+  # never fail the deploy.
+  - task: PowerShell@2
+    displayName: 'Clean up downloaded artifact (free agent _work)'
+    condition: always()
+    inputs:
+      targetType: inline
+      script: |
+        Remove-Item -LiteralPath "$(Pipeline.Workspace)\${{ parameters.artifactName }}" -Recurse -Force -ErrorAction SilentlyContinue

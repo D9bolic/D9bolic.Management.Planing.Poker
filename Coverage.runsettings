@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RunSettings>
+  <DataCollectionRunSettings>
+    <DataCollectors>
+      <DataCollector friendlyName="XPlat Code Coverage">
+        <Configuration>
+          <!-- Emit Cobertura format for ReportGenerator and CI tooling -->
+          <Format>cobertura</Format>
+
+          <!-- Exclude generated/designer files from coverage metrics -->
+          <Exclude>
+            [*]*.Migrations.*
+            [*]*Designer*
+          </Exclude>
+          <ExcludeByFile>
+            **/*.g.cs
+            **/*.Designer.cs
+            **/Migrations/*.cs
+          </ExcludeByFile>
+
+          <!-- Honour [ExcludeFromCodeCoverage] on types and methods -->
+          <ExcludeByAttribute>ExcludeFromCodeCoverage</ExcludeByAttribute>
+
+          <SingleHit>false</SingleHit>
+          <IncludeTestAssembly>false</IncludeTestAssembly>
+        </Configuration>
+      </DataCollector>
+    </DataCollectors>
+  </DataCollectionRunSettings>
+
+  <VSTestConfiguration>
+    <TestAdaptersPaths>.</TestAdaptersPaths>
+  </VSTestConfiguration>
+</RunSettings>

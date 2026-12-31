@@ -1,0 +1,59 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+	<PropertyGroup>
+		<TargetFramework>net10.0</TargetFramework>
+		<ImplicitUsings>enable</ImplicitUsings>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Microsoft.Bcl.AsyncInterfaces"  />
+		<PackageReference Include="OpenIddict.Validation.AspNetCore"  />
+		<PackageReference Include="OpenIddict.Validation.SystemNetHttp"  />
+		<PackageReference Include="Swashbuckle.AspNetCore"  />
+		<PackageReference Include="Swashbuckle.AspNetCore.Swagger"  />
+		<PackageReference Include="Swashbuckle.AspNetCore.SwaggerGen"  />
+		<PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI"  />
+		<PackageReference Include="Unchase.Swashbuckle.AspNetCore.Extensions"  />
+	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Microsoft.EntityFrameworkCore"  />
+		<PackageReference Include="Microsoft.EntityFrameworkCore.Analyzers"  />
+		<PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer"  />
+		<PackageReference Include="Microsoft.Extensions.Caching.Abstractions"  />
+		<PackageReference Include="Microsoft.Extensions.Caching.Memory"  />
+		<PackageReference Include="Microsoft.Extensions.Configuration.Json"  />
+		<PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices"  />
+		<PackageReference Include="Microsoft.Extensions.Hosting.Systemd"  />
+		<ProjectReference Include="..\..\..\Components.Database\src\D9bolic.EntityFramework.DbContextScope\D9bolic.EntityFramework.DbContextScope.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\..\Api.Prototyping\src\D9bolic.Generator.Configuration\D9bolic.Generator.Configuration.csproj" OutputItemType="Analyzer" />
+		<PackageReference Include="Microsoft.Extensions.Configuration.Abstractions"  OutputItemType="Analyzer" />
+		<ProjectReference Include="..\..\..\Logging\src\D9bolic.Logging\D9bolic.Logging.csproj" />
+		<ProjectReference Include="..\..\..\Identity\src\D9bolic.Identity.Client\D9bolic.Identity.Client.csproj" />
+		<ProjectReference Include="..\..\..\Identity\src\D9bolic.Authorization\D9bolic.Authorization.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<InternalsVisibleTo Include="D9bolic.PlanningPoker.API.Tests" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<None Include="appsettings.local.json" Condition="Exists('appsettings.local.json')">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+			<CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+		</None>
+		<None Include="appsettings.Azure.json" Condition="Exists('appsettings.Azure.json')">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+			<CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+		</None>
+	</ItemGroup>
+
+	<Target Name="PostBuild" AfterTargets="PostBuildEvent" Condition="('$(RuntimeIdentifier)' == '' OR '$(RuntimeIdentifier)' == 'win-x64') AND '$(SkipServiceCommands)' != 'true'">
+		<Exec Command="dotnet tool restore" />
+		<Exec Command="dotnet swagger tofile --output ..\D9bolic.PlanningPoker.API.Client\PlanningPoker.API.client $(OutputPath)\$(AssemblyName).dll v1" EnvironmentVariables="ASPNETCORE_ENVIRONMENT=Swagger;DOTNET_ROLL_FORWARD=LatestMajor" />
+	</Target>
+
+</Project>

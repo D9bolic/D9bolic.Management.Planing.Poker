@@ -1,0 +1,71 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <Content Include="install.bat">
+            <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+        </Content>
+        <Content Include="uninstall.bat">
+            <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+        </Content>
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="MudBlazor"  />
+        <PackageReference Include="MudBlazor.ThemeManager"  />
+        <PackageReference Include="Radzen.Blazor"  />
+        <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect"  />
+        <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server"  />
+    <PackageReference Include="Yarp.ReverseProxy" />
+        <PackageReference Include="Microsoft.AspNetCore.Cors"  />
+        <PackageReference Include="Microsoft.Bcl.AsyncInterfaces"  />
+        <PackageReference Include="Microsoft.Extensions.Caching.Memory"  />
+        <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices"  />
+        <PackageReference Include="Microsoft.Extensions.Hosting.Systemd"  />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Client\D9bolic.PlanningPoker.UI.Blazor.Client.csproj" />
+        <ProjectReference Include="..\..\..\..\Identity\src\D9bolic.Identity.Client\D9bolic.Identity.Client.csproj" />
+        <ProjectReference Include="..\..\..\..\Logging\src\D9bolic.Logging\D9bolic.Logging.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\..\..\Api.Prototyping\src\D9bolic.Generator.Configuration\D9bolic.Generator.Configuration.csproj" OutputItemType="Analyzer" />
+        <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions"  OutputItemType="Analyzer" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <None Include="appsettings.local.json" Condition="Exists('appsettings.local.json')">
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+            <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+        </None>
+        <None Include="appsettings.Azure.json" Condition="Exists('appsettings.Azure.json')">
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+            <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+        </None>
+    </ItemGroup>
+
+    <Target Name="uninstall" BeforeTargets="publish" Condition="'$(SkipServiceCommands)' != 'true'">
+        <Exec Command="uninstall.bat" WorkingDirectory="$(MSBuildProjectDirectory)" ConsoleToMSBuild="true" IgnoreExitCode="true">
+            <Output TaskParameter="ConsoleOutput" PropertyName="OutputOfExec" />
+        </Exec>
+        <Warning Text="Service was disabled in $(PublishDir) folder" />
+    </Target>
+
+    <Target Name="install" AfterTargets="CorePublish" Condition="'$(SkipServiceCommands)' != 'true'">
+        <Exec Command="install.bat" WorkingDirectory="$(PublishDir)" ConsoleToMSBuild="true">
+            <Output TaskParameter="ConsoleOutput" PropertyName="OutputOfExec" />
+        </Exec>
+        <Warning Text="Service was enabled in $(PublishDir) folder" />
+    </Target>
+
+    <ItemGroup>
+        <Content Remove="compilerconfig.json;package.json;package-lock.json" />
+    </ItemGroup>
+
+</Project>

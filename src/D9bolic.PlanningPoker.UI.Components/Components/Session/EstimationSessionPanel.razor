@@ -1,0 +1,628 @@
+@using D9bolic.PlanningPoker.Voting.Contracts
+@using D9bolic.PlanningPoker.UI.Blazor.Client.Services
+@inject IPlanningPokerHubService Hub
+@inject IEstimationSessionCoordinator Coordinator
+@inject ISnackbar Snackbar
+@implements IAsyncDisposable
+
+<MudPaper Class="pa-4">
+    @if (CurrentTicket is null)
+    {
+        @* Empty state: no ticket selected yet *@
+        <div class="d-flex flex-column align-center pa-8">
+            <MudIcon Icon="@Icons.Material.Outlined.Casino"
+                     Color="Color.Default"
+                     Style="font-size: 4rem; opacity: 0.3;" />
+            <MudText Typo="Typo.h6" Class="mt-4" Align="Align.Center">
+                No ticket selected
+            </MudText>
+            <MudText Typo="Typo.body2" Class="mt-1" Align="Align.Center" Color="Color.Secondary">
+                @if (IsSessionRunner)
+                {
+                    <span>Select a ticket from the list to start estimating.</span>
+                }
+                else
+                {
+                    <span>Waiting for the admin to start a session...</span>
+                }
+            </MudText>
+        </div>
+    }
+    else
+    {
+        @* Desktop: 3-column grid — ticket info | vote area | voters list
+           Mobile: single column stack (xs=12 on all items) *@
+        <MudGrid Spacing="3">
+
+            @* ── Column 1: Ticket info ─────────────────────────────────────── *@
+            <MudItem xs="12" sm="4">
+                <MudText Typo="Typo.h6" Class="mb-1">
+                    @if (!string.IsNullOrWhiteSpace(CurrentTicket.Url))
+                    {
+                        <MudLink Href="@CurrentTicket.Url"
+                                 Target="_blank"
+                                 Underline="Underline.Hover"
+                                 Color="Color.Primary">@CurrentTicket.Key</MudLink>
+                    }
+                    else
+                    {
+                        <span>@CurrentTicket.Key</span>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(CurrentTicket.Title))
+                    {
+                        <span class="ml-2">— @CurrentTicket.Title</span>
+                    }
+                </MudText>
+                <div class="d-flex flex-wrap gap-1 mt-1">
+                    <MudChip T="string" Size="Size.Small" Color="Color.Default">
+                        @_estimationType
+                    </MudChip>
+                    @if (_isSaved)
+                    {
+                        <MudChip T="string" Size="Size.Small" Color="Color.Success" Icon="@Icons.Material.Filled.CheckCircle">
+                            Saved
+                        </MudChip>
+                    }
+                </div>
+
+                @* Session-runner (Admin or Lead): Fibonacci / T-shirt toggle.  Changing the type resets all votes. *@
+                @if (IsSessionRunner && !_isSaved)
+                {
+                    <div class="mt-2">
+                        <MudToggleGroup T="EstimationType"
+                                        Value="_estimationType"
+                                        ValueChanged="HandleEstimationTypeChanged"
+                                        SelectionMode="SelectionMode.SingleSelection"
+                                        Dense="true"
+                                        Size="Size.Small"
+                                        Color="Color.Primary">
+                            <MudToggleItem Value="EstimationType.Fibonacci">Fibonacci</MudToggleItem>
+                            <MudToggleItem Value="EstimationType.TShirt">T-shirt</MudToggleItem>
+                        </MudToggleGroup>
+                    </div>
+                }
+            </MudItem>
+
+            @* ── Column 2: Vote buttons + admin toolbar ────────────────────── *@
+            <MudItem xs="12" sm="5">
+                @* Join failure: voting is guaranteed to be rejected server-side, so do not
+                   offer vote buttons that can never record a vote — show a retry instead. *@
+                @if (_joinFailed && !_isSaved)
+                {
+                    <MudAlert Severity="Severity.Warning" Class="mb-2">
+                        You have not joined this session — votes cannot be recorded.
+                        <MudButton Variant="Variant.Text"
+                                   Color="Color.Warning"
+                                   Size="Size.Small"
+                                   Class="ml-2"
+                                   OnClick="RetryJoin">
+                            Retry
+                        </MudButton>
+                    </MudAlert>
+                }
+
+                @if (!_joinFailed && !_isSaved)
+                {
+                    <VoteButtons Type="@_estimationType"
+                                 TShirtSizes="CurrentTicket.TShirtSizes"
+                                 SelectedValue="@_selectedVote"
+                                 OnVote="HandleVote"
+                                 IsMobile="IsMobile" />
+                }
+
+                @if (_isSaved)
+                {
+                    <MudAlert Severity="Severity.Success" Class="mb-2">
+                        The estimate for this ticket was saved.
+                    </MudAlert>
+                }
+
+                @* Session-runner toolbar — visible to Admin and Lead (spec D9) *@
+                @if (IsSessionRunner && !_isSaved)
+                {
+                    <div class="mt-4 d-flex gap-2 flex-wrap">
+                        <MudTooltip Text="Reveal all votes to the team">
+                            <MudButton Variant="Variant.Filled"
+                                       Color="Color.Warning"
+                                       StartIcon="@Icons.Material.Filled.Visibility"
+                                       Disabled="@(_status == SessionStatus.Revealed || _isSaving)"
+                                       OnClick="RevealVotes">
+                                Reveal
+                            </MudButton>
+                        </MudTooltip>
+                        <MudTooltip Text="Save the agreed estimate and close this session">
+                            <MudButton Variant="Variant.Filled"
+                                       Color="Color.Success"
+                                       StartIcon="@Icons.Material.Filled.Save"
+                                       Disabled="@(_status != SessionStatus.Revealed || _isSaving)"
+                                       OnClick="SaveEstimation">
+                                @if (_isSaving)
+                                {
+                                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                                }
+                                Save
+                            </MudButton>
+                        </MudTooltip>
+                        <MudTooltip Text="Clear all votes and restart the round">
+                            <MudButton Variant="Variant.Outlined"
+                                       Color="Color.Default"
+                                       StartIcon="@Icons.Material.Filled.Refresh"
+                                       Disabled="_isSaving"
+                                       OnClick="RestartRound">
+                                Restart
+                            </MudButton>
+                        </MudTooltip>
+                    </div>
+                }
+            </MudItem>
+
+            @* ── Column 3: Voters list — grouped by role ───────────────────── *@
+            <MudItem xs="12" sm="3">
+                <MudText Typo="Typo.subtitle2" Class="mb-2" Color="Color.Secondary">Voters</MudText>
+                @if (_roleGroups.Count == 0)
+                {
+                    <MudText Typo="Typo.body2" Class="pa-2">No voters have joined yet.</MudText>
+                }
+                else
+                {
+                    @foreach (var group in _roleGroups)
+                    {
+                        @* Role header + winner/consensus badge (shown only after Reveal) *@
+                        <div class="d-flex align-center gap-2 mt-2">
+                            <MudText Typo="Typo.subtitle2">@group.Role</MudText>
+                            @if (_showVoteValues)
+                            {
+                                var consensusResult = ComputeConsensus(group.Voters, _estimationType);
+                                @if (consensusResult.WinnerValue is not null)
+                                {
+                                    @if (consensusResult.VotesAgreed)
+                                    {
+                                        <MudChip T="string"
+                                                 Size="Size.Small"
+                                                 Color="Color.Warning"
+                                                 Variant="Variant.Filled"
+                                                 aria-label="@($"Agreed estimate for {group.Role}: {consensusResult.WinnerValue}")">
+                                            @consensusResult.WinnerValue
+                                        </MudChip>
+                                    }
+                                    else
+                                    {
+                                        <MudChip T="string"
+                                                 Size="Size.Small"
+                                                 Color="Color.Warning"
+                                                 Variant="Variant.Filled"
+                                                 aria-label="@($"Averaged estimate for {group.Role}: {consensusResult.WinnerValue} (range {consensusResult.Min}–{consensusResult.Max})")">
+                                            @if (_estimationType == EstimationType.Fibonacci && consensusResult.Min is not null && consensusResult.Max is not null)
+                                            {
+                                                @($"{consensusResult.Min}–{consensusResult.Max} → {consensusResult.WinnerValue} SP")
+                                            }
+                                            else
+                                            {
+                                                @consensusResult.WinnerValue
+                                            }
+                                        </MudChip>
+                                    }
+                                }
+                            }
+                        </div>
+                        <VotersGrid Voters="@group.Voters"
+                                    ShowVoteValues="_showVoteValues"
+                                    IsMobile="IsMobile" />
+                    }
+                }
+            </MudItem>
+
+        </MudGrid>
+    }
+</MudPaper>
+
+@code {
+    /// <summary>
+    /// The ticket of the session being estimated, as opened on the voting hub (ticket info and
+    /// T-shirt deck). Set by the parent (Index page) from <see cref="IPlanningPokerHubService.OnTicketSelected"/>.
+    /// <c>null</c> means no active session yet — shows the empty state.
+    /// </summary>
+    [Parameter] public SessionTicketDto? Ticket { get; set; }
+
+    /// <summary>
+    /// <c>true</c> for the session admin; controls visibility of the admin toolbar.
+    /// </summary>
+    [Parameter] public bool IsAdmin { get; set; }
+
+    /// <summary>
+    /// <c>true</c> for the Lead role.  Combined with <see cref="IsAdmin"/> via
+    /// <see cref="IsSessionRunner"/> to gate the reveal/save/restart toolbar (spec D9).
+    /// </summary>
+    [Parameter] public bool IsLead { get; set; }
+
+    /// <summary>
+    /// Injected from the parent Index page — drives thumb-friendly button sizing and
+    /// condensed voters grid on narrow viewports.
+    /// </summary>
+    [Parameter] public bool IsMobile { get; set; }
+
+    private bool IsSessionRunner => IsAdmin || IsLead;
+
+    private SessionTicketDto? CurrentTicket => _sessionTicket ?? Ticket;
+
+    private SessionTicketDto? _sessionTicket;
+    private List<RoleVoteDto> _roleGroups = new();
+    private SessionStatus _status = SessionStatus.Voting;
+    private EstimationType _estimationType = EstimationType.Fibonacci;
+    private string? _selectedVote;
+    private int? _joinedTicketId;
+    private bool _joinFailed;
+    private bool _isSaved;
+    private bool _isSaving;
+
+    private bool _showVoteValues => _status == SessionStatus.Revealed || _isSaved;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Hub.OnSessionState += HandleSessionState;
+        Hub.OnVoterChanged += HandleVoterChanged;
+        Hub.OnVoteSubmitted += HandleVoteSubmitted;
+        Hub.OnAdminVoteDetail += HandleAdminVoteDetail;
+        Hub.OnRevealed += HandleRevealed;
+        Hub.OnSessionEnded += HandleSessionEnded;
+        Hub.OnConnectionClosed += HandleConnectionClosed;
+
+        try
+        {
+            await Hub.ConnectAsync();
+        }
+        catch (Exception ex)
+        {
+            _joinFailed = true;
+            Snackbar.Add($"Could not connect to the session hub: {ex.Message}", Severity.Error);
+            return;
+        }
+
+        await JoinTicketIfChangedAsync();
+    }
+
+    protected override Task OnParametersSetAsync() => JoinTicketIfChangedAsync();
+
+    private async Task JoinTicketIfChangedAsync()
+    {
+        if (Ticket is null || Ticket.TicketId == _joinedTicketId)
+            return;
+
+        _sessionTicket = Ticket;
+        _roleGroups = new();
+        _status = SessionStatus.Voting;
+        _estimationType = Ticket.EstimationType;
+        _selectedVote = null;
+        _joinFailed = false;
+        _isSaved = false;
+        _isSaving = false;
+
+        _joinedTicketId = Ticket.TicketId;
+        try
+        {
+            await Hub.ConnectAsync();
+            await Hub.JoinSessionAsync(Ticket.TicketId);
+        }
+        catch (Exception ex)
+        {
+            _joinFailed = true;
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private bool IsCurrentSession(int ticketId) => _joinedTicketId == ticketId;
+
+    private async Task HandleSessionState(SessionStateDto state)
+    {
+        await InvokeAsync(() =>
+        {
+            if (!IsCurrentSession(state.TicketId))
+                return;
+
+            _joinFailed = false;
+            _roleGroups = state.Roles.ToList();
+            _status = state.Status;
+            if (state.Ticket is not null)
+                _sessionTicket = state.Ticket;
+            if (_estimationType != state.EstimationType)
+            {
+                _estimationType = state.EstimationType;
+                _selectedVote = null;
+            }
+            StateHasChanged();
+        });
+    }
+
+    private async Task HandleVoterChanged(VoterDto voter, bool isRemoved)
+    {
+        await InvokeAsync(() =>
+        {
+            if (isRemoved)
+                RemoveVoter(voter.UserId);
+            else
+                UpsertVoter(voter);
+            StateHasChanged();
+        });
+    }
+
+    private async Task HandleAdminVoteDetail(VoterDto voter)
+    {
+        await InvokeAsync(() =>
+        {
+            UpsertVoter(voter);
+            StateHasChanged();
+        });
+    }
+
+    private async Task HandleVoteSubmitted(string userId, bool hasVoted)
+    {
+        await InvokeAsync(() =>
+        {
+            _roleGroups = _roleGroups
+                .Select(group => group.Voters.Any(voter => voter.UserId == userId)
+                    ? group with
+                    {
+                        Voters = group.Voters
+                            .Select(voter => voter.UserId == userId ? voter with { HasVoted = hasVoted } : voter)
+                            .ToList(),
+                    }
+                    : group)
+                .ToList();
+            StateHasChanged();
+        });
+    }
+
+    private async Task HandleRevealed(IReadOnlyList<RoleVoteDto> roleVotes)
+    {
+        await InvokeAsync(() =>
+        {
+            _roleGroups = roleVotes.ToList();
+            _status = SessionStatus.Revealed;
+            StateHasChanged();
+        });
+    }
+
+    private async Task HandleSessionEnded(int ticketId, SessionOutcomeDto outcome)
+    {
+        await InvokeAsync(() =>
+        {
+            if (!IsCurrentSession(ticketId))
+                return;
+
+            _isSaved = true;
+            Snackbar.Add($"Estimate saved for {CurrentTicket?.Key}", Severity.Success);
+            StateHasChanged();
+        });
+    }
+
+    private async Task HandleConnectionClosed(Exception? exception)
+    {
+        await InvokeAsync(() =>
+        {
+            var message = exception is not null
+                ? $"Session connection lost: {exception.Message}"
+                : "Session connection closed.";
+            Snackbar.Add(message, Severity.Warning);
+        });
+    }
+
+    private void UpsertVoter(VoterDto voter)
+    {
+        RemoveVoter(voter.UserId);
+
+        var groupIndex = _roleGroups.FindIndex(group => group.Role == voter.Role);
+        if (groupIndex >= 0)
+        {
+            var group = _roleGroups[groupIndex];
+            _roleGroups[groupIndex] = group with { Voters = group.Voters.Append(voter).ToList() };
+        }
+        else
+        {
+            _roleGroups.Add(new RoleVoteDto { Role = voter.Role, Voters = new List<VoterDto> { voter } });
+            _roleGroups = _roleGroups.OrderBy(group => (int)group.Role).ToList();
+        }
+    }
+
+    private void RemoveVoter(string userId)
+    {
+        _roleGroups = _roleGroups
+            .Select(group => group.Voters.Any(voter => voter.UserId == userId)
+                ? group with { Voters = group.Voters.Where(voter => voter.UserId != userId).ToList() }
+                : group)
+            .Where(group => group.Voters.Count > 0)
+            .ToList();
+    }
+
+    private async Task HandleVote(string value)
+    {
+        if (CurrentTicket is null)
+            return;
+
+        _selectedVote = value;
+        StateHasChanged();
+        try
+        {
+            await Hub.SubmitVoteAsync(CurrentTicket.TicketId, value);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to submit vote: {ex.Message}", Severity.Error);
+            _selectedVote = null;
+            StateHasChanged();
+        }
+    }
+
+    private async Task RevealVotes()
+    {
+        if (CurrentTicket is null)
+            return;
+
+        _status = SessionStatus.Revealed;
+        try
+        {
+            await Hub.RequestRevealAsync(CurrentTicket.TicketId);
+        }
+        catch (Exception ex)
+        {
+            _status = SessionStatus.Voting;
+            Snackbar.Add($"Failed to reveal votes: {ex.Message}", Severity.Error);
+        }
+    }
+
+    /// <summary>
+    /// Saves the round: votes from the hub → <c>POST /Estimations/Sessions/{id}/Complete</c> →
+    /// <c>EndSession</c>. On failure the session stays revealed so Save can be pressed again.
+    /// On success the next unestimated ticket of the runner's queue is opened.
+    /// </summary>
+    private async Task SaveEstimation()
+    {
+        if (CurrentTicket is null || _isSaving)
+            return;
+
+        var savedTicket = CurrentTicket;
+        _isSaving = true;
+        StateHasChanged();
+        try
+        {
+            await Coordinator.SaveSessionAsync(savedTicket.TicketId, savedTicket.TShirtSizes);
+            _isSaved = true;
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to save the estimate: {ex.Message}", Severity.Error);
+            return;
+        }
+        finally
+        {
+            _isSaving = false;
+            StateHasChanged();
+        }
+
+        try
+        {
+            var nextTicket = await Coordinator.OpenNextPendingAsync(savedTicket.TicketId);
+            Snackbar.Add(
+                nextTicket is null ? "All tickets estimated" : $"Moved to next ticket: {nextTicket.Key}",
+                Severity.Info);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Could not auto-advance to the next ticket: {ex.Message}", Severity.Warning);
+        }
+    }
+
+    private async Task RestartRound()
+    {
+        if (CurrentTicket is null)
+            return;
+
+        _status = SessionStatus.Voting;
+        _selectedVote = null;
+        try
+        {
+            await Hub.RestartVoteAsync(CurrentTicket.TicketId);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to restart the round: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task RetryJoin()
+    {
+        if (CurrentTicket is null)
+            return;
+
+        try
+        {
+            await Hub.ConnectAsync();
+            await Hub.JoinSessionAsync(CurrentTicket.TicketId);
+            _joinedTicketId = CurrentTicket.TicketId;
+            _joinFailed = false;
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    /// <summary>
+    /// Switches Fibonacci ↔ T-shirt on the hub (votes are cleared and a fresh snapshot is
+    /// broadcast), then stores the new type on the local ticket row on a best-effort basis.
+    /// </summary>
+    private async Task HandleEstimationTypeChanged(EstimationType newType)
+    {
+        if (CurrentTicket is null || newType == _estimationType)
+            return;
+
+        var ticketId = CurrentTicket.TicketId;
+        try
+        {
+            await Hub.ChangeEstimationTypeAsync(ticketId, newType);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to change estimation type: {ex.Message}", Severity.Error);
+            return;
+        }
+
+        await Coordinator.PersistEstimationTypeAsync(ticketId, newType);
+    }
+
+    private sealed record ConsensusResult(string? WinnerValue, bool VotesAgreed, int? Min, int? Max);
+
+    /// <summary>
+    /// Per-role consensus shown on the reveal screen, with the same rules as
+    /// <see cref="SessionOutcomeCalculator"/>: rounded Fibonacci mean with the vote range when
+    /// numeric votes differ, the mode otherwise.
+    /// </summary>
+    private static ConsensusResult ComputeConsensus(IEnumerable<VoterDto> voters, EstimationType estimationType)
+    {
+        var validVoteValues = voters
+            .Where(voter => voter.HasVoted && !string.IsNullOrWhiteSpace(voter.VoteValue) && voter.VoteValue != "0")
+            .Select(voter => voter.VoteValue!)
+            .ToList();
+
+        if (validVoteValues.Count == 0)
+            return new ConsensusResult(WinnerValue: null, VotesAgreed: true, Min: null, Max: null);
+
+        if (estimationType == EstimationType.Fibonacci)
+        {
+            var numericVotes = validVoteValues
+                .Where(value => int.TryParse(value, out _))
+                .Select(int.Parse)
+                .ToList();
+
+            if (numericVotes.Count > 0)
+            {
+                var minVote = numericVotes.Min();
+                var maxVote = numericVotes.Max();
+                if (minVote == maxVote)
+                    return new ConsensusResult(minVote.ToString(), VotesAgreed: true, Min: null, Max: null);
+
+                var roundedStoryPoints = SessionOutcomeCalculator.RoundFibonacciToNearest(numericVotes.Average());
+                return new ConsensusResult(roundedStoryPoints.ToString(), VotesAgreed: false, Min: minVote, Max: maxVote);
+            }
+        }
+
+        var modeValue = SessionOutcomeCalculator.PickMode(validVoteValues, estimationType);
+        return new ConsensusResult(
+            modeValue,
+            VotesAgreed: validVoteValues.All(value => value == modeValue),
+            Min: null,
+            Max: null);
+    }
+
+    /// <summary>Unsubscribes from the hub events; the hub connection itself is owned by the page.</summary>
+    public ValueTask DisposeAsync()
+    {
+        Hub.OnSessionState -= HandleSessionState;
+        Hub.OnVoterChanged -= HandleVoterChanged;
+        Hub.OnVoteSubmitted -= HandleVoteSubmitted;
+        Hub.OnAdminVoteDetail -= HandleAdminVoteDetail;
+        Hub.OnRevealed -= HandleRevealed;
+        Hub.OnSessionEnded -= HandleSessionEnded;
+        Hub.OnConnectionClosed -= HandleConnectionClosed;
+        return ValueTask.CompletedTask;
+    }
+}

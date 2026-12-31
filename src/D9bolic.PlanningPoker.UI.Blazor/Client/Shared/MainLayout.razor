@@ -1,0 +1,64 @@
+@inherits LayoutComponentBase
+@using D9bolic.Identity.Client.Stores
+@using D9bolic.PlanningPoker.UI.Blazor.Client.Themes
+@using System.Net.Http.Json
+@inject IBrowserTokenStore TokenStore
+@inject HttpClient Http
+
+<MudThemeProvider Theme="@PlanningPokerAccentTheme.Theme" IsDarkMode="true"/>
+<MudPopoverProvider/>
+<MudDialogProvider/>
+<MudSnackbarProvider/>
+
+<div>
+    <MudLayout>
+        <MudAppBar Elevation="1">
+            <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start"
+                           OnClick="@((e) => DrawerToggle())"/>
+            <MudLink Href="/" Underline="Underline.None" Color="Color.Inherit">
+                <MudText Typo="Typo.h5" Class="ml-3" Style="cursor:pointer">Planning Poker</MudText>
+            </MudLink>
+            <MudSpacer/>
+        </MudAppBar>
+        <MudDrawer @bind-Open="_drawerOpen" ClipMode="DrawerClipMode.Always" Variant="DrawerVariant.Responsive" Breakpoint="Breakpoint.Md" Elevation="2">
+            <NavMenu/>
+        </MudDrawer>
+        <MudMainContent>
+            @Body
+        </MudMainContent>
+        <MudScrollToTop>
+            <MudFab Color="Color.Tertiary" Icon="@Icons.Material.Filled.ArrowCircleUp"/>
+        </MudScrollToTop>
+    </MudLayout>
+</div>
+
+@code {
+    bool _drawerOpen = false;
+    bool _tokenBootstrapped = false;
+
+    void DrawerToggle()
+    {
+        _drawerOpen = !_drawerOpen;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && !_tokenBootstrapped)
+        {
+            _tokenBootstrapped = true;
+            try
+            {
+                var resp = await Http.GetFromJsonAsync<TokenResponse>("api/auth/token");
+                if (resp is not null)
+                    TokenStore.SetToken(resp.access_token, resp.expires_in);
+            }
+            catch
+            {
+                // Unauthenticated — server returns 401; store remains empty.
+                // The BrowserTokenMiddleware will retry on the first API call.
+            }
+        }
+    }
+
+    private record TokenResponse(string access_token, int expires_in);
+}

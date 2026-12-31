@@ -1,0 +1,81 @@
+@using D9bolic.PlanningPoker.Voting.Contracts
+
+<div class="d-flex flex-wrap gap-2 pa-2">
+    @foreach (var voter in Voters)
+    {
+        @if (IsMobile)
+        {
+            @* Mobile: icon-only chip to save horizontal space — name and role shown in tooltip *@
+            <MudTooltip Text="@(voter.DisplayName + $" ({voter.Role})" + (ShowVoteValues && voter.VoteValue is not null ? $" = {voter.VoteValue}" : string.Empty))">
+                <MudChip T="string"
+                         Color="@(voter.HasVoted ? Color.Success : Color.Default)"
+                         Variant="Variant.Filled"
+                         aria-label="@voter.DisplayName">
+                    @if (voter.HasVoted)
+                    {
+                        <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" />
+                    }
+                    else
+                    {
+                        <MudIcon Icon="@Icons.Material.Filled.MoreHoriz" Size="Size.Small" />
+                    }
+                </MudChip>
+            </MudTooltip>
+        }
+        else
+        {
+            @* Desktop: chip stays single-line (name+role); estimation badge sits below it.
+               Embedding multi-line content INSIDE MudChip breaks the pill geometry —
+               keep the chip native and stack the badge as a sibling. *@
+            <div class="d-flex flex-column align-start">
+                <MudChip T="string"
+                         Color="@(voter.HasVoted ? Color.Success : Color.Default)"
+                         Variant="Variant.Filled"
+                         Icon="@(voter.HasVoted ? Icons.Material.Filled.Check : Icons.Material.Filled.MoreHoriz)"
+                         aria-label="@voter.DisplayName">
+                    @voter.DisplayName (@voter.Role)
+                </MudChip>
+                @if (ShowVoteValues && voter.HasVoted && voter.VoteValue is not null)
+                {
+                    @* Estimation badge — green-bordered, sits directly under the chip,
+                       indented slightly to align with the chip text rather than its left edge. *@
+                    <span style="border: 1px solid var(--mud-palette-success);
+                                 color: var(--mud-palette-success);
+                                 border-radius: 4px;
+                                 padding: 1px 6px;
+                                 font-size: 0.75rem;
+                                 line-height: 1;
+                                 margin: 2px 0 0 12px;">
+                        @voter.VoteValue
+                    </span>
+                }
+            </div>
+        }
+    }
+
+    @if (!Voters.Any())
+    {
+        <MudText Typo="Typo.body2" Class="pa-2">No voters have joined yet.</MudText>
+    }
+</div>
+
+@code {
+    /// <summary>
+    /// The list of voters in the current session round.
+    /// Updated by <see cref="EstimationSessionPanel"/> when the hub pushes a state change.
+    /// </summary>
+    [Parameter] public IEnumerable<VoterDto> Voters { get; set; } = Enumerable.Empty<VoterDto>();
+
+    /// <summary>
+    /// When <c>true</c>, each voter's vote value is shown next to their name.
+    /// The admin sets this to <c>true</c> after calling Reveal; regular users
+    /// always see <c>false</c> until the session ends.
+    /// </summary>
+    [Parameter] public bool ShowVoteValues { get; set; }
+
+    /// <summary>
+    /// On narrow viewports, hide name labels and show only the voted/waiting icon
+    /// to conserve horizontal space.  The full name is accessible via tooltip.
+    /// </summary>
+    [Parameter] public bool IsMobile { get; set; }
+}

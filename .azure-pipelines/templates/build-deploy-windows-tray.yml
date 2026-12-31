@@ -1,0 +1,165 @@
+parameters:
+  - name: artifactName
+    type: string
+  - name: processName
+    type: string
+  - name: deployDir
+    type: string
+  - name: launcherExe
+    type: string
+  # Scheduled Task name; defaults to processName when empty.
+  - name: taskName
+    type: string
+    default: ''
+
+# Self-hosted Local agent — deploy-only for Windows tray apps (WinForms NotifyIcon
+# + Windows toasts). Shared by claudefarm-tray and todo-tray.
+#
+# WHY a Scheduled Task instead of Start-Process / a Common Startup shortcut:
+# the Azure DevOps agent runs as a service under LocalSystem, i.e. in Session 0
+# (non-interactive window station). A WinForms tray launched from there crashes
+# immediately in NativeWindow.RegisterClass() with Win32Exception 0x80004005 —
+# there is no interactive desktop to create the NotifyIcon window on. Toasts also
+# can only be raised in the user's interactive session.
+#
+# Fix: register a per-app Scheduled Task whose principal is the interactive user
+# with LogonType=Interactive. The task both (a) auto-starts the tray at that
+# user's logon and (b) can be started on-demand by the deploy — in BOTH cases
+# Task Scheduler launches the process inside the user's session (Session 1+),
+# where the GUI works. This single mechanism owns autostart, so the legacy
+# Common Startup .lnk is removed to avoid a duplicate launch.
+steps:
+  - checkout: none
+
+  - task: DownloadPipelineArtifact@2
+    displayName: 'Download artifact: ${{ parameters.artifactName }}'
+    inputs:
+      artifact: '${{ parameters.artifactName }}'
+      path: '$(Pipeline.Workspace)\${{ parameters.artifactName }}'
+
+  - task: PowerShell@2
+    displayName: 'Stop tray process (if running)'
+    inputs:
+      targetType: inline
+      script: |
+        $procs = Get-Process -Name "${{ parameters.processName }}" -ErrorAction SilentlyContinue
+        if ($null -eq $procs) {
+          Write-Host "Process '${{ parameters.processName }}' not running — skip Stop."
+        } else {
+          $procs | Stop-Process -Force
+          Start-Sleep -Seconds 2
+          # Toast COM activator can keep file handles briefly even after exit.
+          $still = Get-Process -Name "${{ parameters.processName }}" -ErrorAction SilentlyContinue
+          if ($null -ne $still) {
+            Write-Warning "Process still alive after Stop — waiting another 3s."
+            Start-Sleep -Seconds 3
+          }
+        }
+
+  - task: PowerShell@2
+    displayName: 'Robocopy artifacts to deploy directory'
+    inputs:
+      targetType: inline
+      script: |
+        # /XF keeps machine-owned config overlays (never shipped in artifacts)
+        # out of the mirror so /MIR does not delete them from the deploy dir.
+        robocopy "$(Pipeline.Workspace)\${{ parameters.artifactName }}" "${{ parameters.deployDir }}" /MIR /NP /NFL /NDL /XF appsettings.local.json appsettings.UAT.json
+        if ($LASTEXITCODE -ge 8) { exit 1 } else { exit 0 }
+
+  - task: PowerShell@2
+    displayName: 'Register interactive autostart task & launch tray'
+    inputs:
+      targetType: inline
+      script: |
+        $ErrorActionPreference = 'Stop'
+        $deployDir = "${{ parameters.deployDir }}"
+        $launcher  = "${{ parameters.launcherExe }}"
+        $taskName  = "${{ coalesce(parameters.taskName, parameters.processName) }}"
+        $exe       = Join-Path $deployDir $launcher
+
+        if (-not (Test-Path $exe)) {
+          Write-Error "Launcher not found at $exe"
+          exit 1
+        }
+
+        # --- Detect the interactive desktop user (owner of explorer.exe). -------
+        # The agent runs as LocalSystem (Session 0), so we cannot use $env:USERNAME.
+        $interactiveUser = $null
+        $explorer = Get-CimInstance Win32_Process -Filter "Name='explorer.exe'" -ErrorAction SilentlyContinue |
+                    Select-Object -First 1
+        if ($null -ne $explorer) {
+          $owner = Invoke-CimMethod -InputObject $explorer -MethodName GetOwner -ErrorAction SilentlyContinue
+          if ($owner -and $owner.User) {
+            $interactiveUser = if ($owner.Domain) { "$($owner.Domain)\$($owner.User)" } else { $owner.User }
+          }
+        }
+
+        # Fallback: the owner lookup can come back empty under LocalSystem; the console
+        # user reported by Win32_ComputerSystem is the same interactive account.
+        if (-not $interactiveUser) {
+          $console = (Get-CimInstance Win32_ComputerSystem -ErrorAction SilentlyContinue).UserName
+          if ($console) { $interactiveUser = $console }
+        }
+
+        if (-not $interactiveUser) {
+          Write-Warning "No interactive user logged on — cannot register a session task now. The next logon-triggered task (if previously registered) will start the tray. Skipping registration."
+          exit 0
+        }
+        Write-Host "Interactive user: $interactiveUser"
+
+        # --- Register/refresh the per-app Scheduled Task. ----------------------
+        # Interactive logon type => runs in the user's session at logon AND when
+        # started on demand below. No stored password required.
+        $action  = New-ScheduledTaskAction -Execute $exe -WorkingDirectory $deployDir
+        $trigger = New-ScheduledTaskTrigger -AtLogOn -User $interactiveUser
+        $principal = New-ScheduledTaskPrincipal -UserId $interactiveUser -LogonType Interactive -RunLevel Limited
+        # ExecutionTimeLimit 0 = run indefinitely (a tray app never "completes");
+        # restart up to 3x at 1-min intervals if it ever exits unexpectedly.
+        $settings = New-ScheduledTaskSettingsSet `
+          -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
+          -ExecutionTimeLimit (New-TimeSpan -Seconds 0) `
+          -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
+
+        Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger `
+          -Principal $principal -Settings $settings -Force | Out-Null
+        Write-Host "Registered scheduled task '$taskName' for $interactiveUser."
+
+        # --- Launch now in the interactive session via the task. ---------------
+        # Done BEFORE cleanup so the tray comes up even if cleanup hits a snag.
+        Start-ScheduledTask -TaskName $taskName
+        Write-Host "Started scheduled task '$taskName' (launches in $interactiveUser's session)."
+
+        # --- Remove the legacy Common Startup shortcut so the Scheduled Task is --
+        # the single autostart mechanism (no double launch). Best-effort: the
+        # shortcut is named "<launcherExe>.lnk", so we delete it by name and avoid
+        # the WScript.Shell COM server — that COM activation fails under the
+        # agent's LocalSystem/Session-0 context (0x80070008) and must never fail
+        # this step. Wrapped in try/catch as belt-and-suspenders.
+        try {
+          $startupDir = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\Startup'
+          $staleLnk = Join-Path $startupDir ("{0}.lnk" -f $launcher)
+          if (Test-Path $staleLnk) {
+            Remove-Item $staleLnk -Force -ErrorAction Stop
+            Write-Host "Removed stale Startup shortcut: $staleLnk"
+          } else {
+            Write-Host "No stale Startup shortcut to remove ($staleLnk)."
+          }
+        }
+        catch {
+          Write-Host "##[warning]Could not remove stale Startup shortcut: $($_.Exception.Message)"
+        }
+
+  # The deploy job runs `checkout: none`, which disables the agent's built-in
+  # workspace cleaning (clean is bound to the checkout step). On this self-hosted
+  # Local agent `$(Pipeline.Workspace)` therefore persists between runs, so every
+  # DownloadPipelineArtifact accumulates another copy of the published payload and
+  # eventually fills the disk. Reclaim the staging copy here. condition: always()
+  # so a failed deploy still frees its artifact; SilentlyContinue so cleanup can
+  # never fail the deploy.
+  - task: PowerShell@2
+    displayName: 'Clean up downloaded artifact (free agent _work)'
+    condition: always()
+    inputs:
+      targetType: inline
+      script: |
+        Remove-Item -LiteralPath "$(Pipeline.Workspace)\${{ parameters.artifactName }}" -Recurse -Force -ErrorAction SilentlyContinue

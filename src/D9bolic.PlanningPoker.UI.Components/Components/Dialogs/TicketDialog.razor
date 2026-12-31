@@ -1,0 +1,29 @@
+@using D9bolic.PlanningPoker.API.Client
+
+<ModelDialog Model="@Model" Title="@Title" Icon="@Icon">
+    <div style="width: 500px">
+        <MudTextField Label="Jira Ticket ID" @bind-Value="Model.JiraTicketId"
+                      Required="true" RequiredError="Jira Ticket ID is required" />
+    </div>
+    <div style="width: 500px">
+        <MudTextField Label="Jira Ticket Name" @bind-Value="Model.JiraTicketName" />
+    </div>
+    <div style="width: 500px">
+        <MudTextField Label="Jira Ticket Priority" @bind-Value="Model.JiraTicketPriority" />
+    </div>
+    <div style="width: 500px">
+        <MudSelect T="EstimationType" Label="Estimation Type" @bind-Value="Model.EstimationType">
+            <MudSelectItem Value="EstimationType.Fibonacci">Fibonacci</MudSelectItem>
+            <MudSelectItem Value="EstimationType.TShirt">T-Shirt</MudSelectItem>
+        </MudSelect>
+    </div>
+    <div style="width: 500px">
+        <MudTextField Label="Estimation" @bind-Value="Model.Estimation" />
+    </div>
+</ModelDialog>
+
+@code {
+    [Parameter] public string Title { get; set; } = null!;
+    [Parameter] public string Icon { get; set; } = null!;
+    [Parameter] public Ticket Model { get; set; } = null!;
+}

@@ -1,0 +1,42 @@
+trigger:
+  branches:
+    include:
+      - develop
+    include:
+      - src/D9bolic.PlanningPoker.API.Client/**
+      - src/D9bolic.PlanningPoker.UI.Blazor/**
+      - src/D9bolic.PlanningPoker.UI.Components/**
+      - src/D9bolic.PlanningPoker.Voting.Contracts/**
+      - Management.Planing.Poker.sln
+variables:
+  artifactName: planningpoker-ui
+
+# Local mode: build and deploy both run on the self-hosted Local agent (dev PC).
+# The PP head UI (tickets, T-shirt sizes, settings, session control, https://localhost:7702) is
+# installed/updated as a Windows service under C:\Work\Other\Work\PlanningPoker\Site. It calls the
+# local PP API for REST and the voting hub hosted by Developer UI on the VM (https://<D9bolic-VM-IP>:7921/hubs/estimation) for live
+# sessions. Machine-specific config lives in appsettings.local.json next to the executable
+# (preserved by the deploy template's robocopy /XF). The voting hub and voter page are part of
+# Developer UI (developer-ui.yml) on the VM.
+jobs:
+  - job: Build
+    displayName: 'Build d9bolic-planningpoker-ui (Local)'
+    pool:
+      name: Local
+    steps:
+      - template: templates/build-publish-hosted.yml
+        parameters:
+          projectPath: 'src/D9bolic.PlanningPoker.UI.Blazor/Server/D9bolic.PlanningPoker.UI.Blazor.Server.csproj'
+          artifactName: $(artifactName)
+
+  - job: Deploy
+    displayName: 'Deploy d9bolic-planningpoker-ui (Local)'
+    dependsOn: Build
+    pool:
+      name: Local
+    steps:
+      - template: templates/build-deploy-windows-service.yml
+        parameters:
+          artifactName: $(artifactName)
+          serviceName: 'D9bolic.PlanningPoker.UI.Blazor.Server'
+          deployDir: 'C:\Work\Other\Work\PlanningPoker\Site'

@@ -1,0 +1,111 @@
+@page "/poker/tickets"
+@attribute [Authorize(Roles = "Admin")]
+@using D9bolic.PlanningPoker.API.Client
+@using D9bolic.PlanningPoker.UI.Blazor.Client.Services
+@inject ITicketService TicketService
+@inject ISnackbar Snackbar
+
+<PageTitle>Tickets</PageTitle>
+
+<MudToolBar>
+    <MudText Typo="Typo.h5" Class="mr-4">Tickets</MudText>
+    <MudButton StartIcon="@Icons.Material.Filled.Add"
+               Variant="Variant.Filled"
+               Color="Color.Primary"
+               OnClick="AddTicket">
+        New ticket
+    </MudButton>
+</MudToolBar>
+
+@if (_isLoading)
+{
+    <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="my-4" />
+}
+else
+{
+    <MudTable Items="@_tickets" Hover="true" Breakpoint="Breakpoint.Sm" Dense="true">
+        <HeaderContent>
+            <MudTh>Jira Key</MudTh>
+            <MudTh>Name</MudTh>
+            <MudTh>Estimation Type</MudTh>
+            <MudTh>Estimation</MudTh>
+            <MudTh>Actions</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Jira Key">
+                @{
+                    var jiraKey = !string.IsNullOrWhiteSpace(context.JiraTicketKey)
+                        ? context.JiraTicketKey
+                        : context.JiraTicketId;
+                }
+                <MudLink Href="@($"https://jira.example.com/browse/{jiraKey}")"
+                         Target="_blank"
+                         Underline="Underline.Hover"
+                         Color="Color.Primary">@jiraKey</MudLink>
+            </MudTd>
+            <MudTd DataLabel="Name">@context.JiraTicketName</MudTd>
+            <MudTd DataLabel="Estimation Type">@context.EstimationType</MudTd>
+            <MudTd DataLabel="Estimation">@context.Estimation</MudTd>
+            <MudTd DataLabel="Actions">
+                <MudIconButton Icon="@Icons.Material.Filled.Edit"
+                               Size="Size.Small"
+                               aria-label="edit"
+                               OnClick="@(() => EditTicket(context))" />
+                <MudIconButton Icon="@Icons.Material.Filled.Delete"
+                               Size="Size.Small"
+                               Color="Color.Error"
+                               aria-label="delete"
+                               OnClick="@(() => DeleteTicket(context))" />
+            </MudTd>
+        </RowTemplate>
+        <NoRecordsContent>
+            <MudText>No tickets found.</MudText>
+        </NoRecordsContent>
+    </MudTable>
+}
+
+@code {
+    private List<Ticket> _tickets = new();
+    private bool _isLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadTickets();
+    }
+
+    private async Task LoadTickets()
+    {
+        _isLoading = true;
+        try
+        {
+            _tickets = (await TicketService.GetTickets()).ToList();
+        }
+        catch
+        {
+            _tickets = new();
+            Snackbar.Add("Failed to load tickets", Severity.Error);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task AddTicket()
+    {
+        var ticket = await TicketService.CreateTicket();
+        if (ticket is not null)
+            _tickets.Add(ticket);
+    }
+
+    private async Task EditTicket(Ticket ticket)
+    {
+        await TicketService.UpdateTicket(ticket);
+    }
+
+    private async Task DeleteTicket(Ticket ticket)
+    {
+        if (await TicketService.TryDeleteTicket(ticket))
+            _tickets.Remove(ticket);
+    }
+}

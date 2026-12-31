@@ -1,0 +1,323 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = crlf
+indent_size = 4
+indent_style = space
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{cs,csx}]
+dotnet_sort_system_directives_first = true
+csharp_new_line_before_open_brace = all
+csharp_new_line_before_else = true
+csharp_new_line_before_catch = true
+csharp_new_line_before_finally = true
+csharp_indent_case_contents = true
+csharp_indent_switch_labels = true
+csharp_space_after_cast = false
+csharp_space_after_keywords_in_control_flow_statements = true
+csharp_space_between_method_declaration_parameter_list_parentheses = false
+csharp_space_between_method_call_parameter_list_parentheses = false
+csharp_prefer_braces = true:warning
+
+# CS8xxx nullable diagnostics removed — Nullable=disable is set repo-wide in
+# Directory.Build.props so these rules are dead.  Re-add when Nullable is
+# enabled in T13/T14/T15.
+
+# Advisory analyser pack — rules kept at warning (not error) so they surface
+# in the build log without blocking CI.  The gate (TreatWarningsAsErrors on CI)
+# only fires on things at warning severity; rules set to none/suggestion are
+# excluded.
+
+# MA0039 defaults to Error in Meziantou regardless of TreatWarningsAsErrors.
+# The repo intentionally uses DangerousAcceptAnyServerCertificateValidator for
+# internal VM services with self-signed certs — suppressed as a known exception.
+dotnet_diagnostic.MA0039.severity = none
+
+# Async / IDisposable / IDE hygiene (WI #-399)
+dotnet_diagnostic.CS1998.severity = warning
+dotnet_diagnostic.CS4014.severity = warning
+dotnet_diagnostic.CA2007.severity = none
+dotnet_diagnostic.CA2008.severity = none
+dotnet_diagnostic.IDE0005.severity = warning
+dotnet_diagnostic.IDE0044.severity = warning
+# IDE0060: Remove unused parameter — fires on REST route params (taskId, ct) that are URL-bound
+#          but not used in the method body, and on private helpers where the signature is part of
+#          a consistent interface.  Suppressing globally; clean-up deferred to a style pass.
+dotnet_diagnostic.IDE0060.severity = none
+
+# Meziantou rules set to none — subjective/stylistic, not actionable yet.
+# MA0004: ConfigureAwait — not applicable in ASP.NET Core / Blazor WASM
+#         (same rationale as CA2007).
+dotnet_diagnostic.MA0004.severity = none
+# MA0048: File name must match type name — fires on multi-type files; suppress
+#         until files are split (T13/T14/T15 style pass).
+dotnet_diagnostic.MA0048.severity = none
+# MA0051: Method too long — stylistic; suppress until refactoring pass.
+dotnet_diagnostic.MA0051.severity = none
+# MA0026: TODO comments — informational only.
+dotnet_diagnostic.MA0026.severity = none
+# MA0011/MA0006/MA0002/MA0015/MA0016/MA0023/MA0025/MA0132: misc style rules
+#         that fire heavily on existing code; defer to a dedicated cleanup ticket.
+dotnet_diagnostic.MA0011.severity = none
+dotnet_diagnostic.MA0006.severity = none
+dotnet_diagnostic.MA0002.severity = none
+dotnet_diagnostic.MA0015.severity = none
+dotnet_diagnostic.MA0016.severity = none
+dotnet_diagnostic.MA0023.severity = none
+dotnet_diagnostic.MA0025.severity = none
+dotnet_diagnostic.MA0132.severity = none
+# MA0115: suppress — noisy on Blazor component parameters.
+dotnet_diagnostic.MA0115.severity = none
+# MUD0002: MudBlazor component rule — suppress until dedicated Blazor cleanup.
+dotnet_diagnostic.MUD0002.severity = none
+# BL0007: Blazor component capture-pass-through — suppress.
+dotnet_diagnostic.BL0007.severity = none
+# RCS1194: Roslynator — implement exception constructors — suppress.
+dotnet_diagnostic.RCS1194.severity = none
+# IDE0011: braces style — already enforced via csharp_prefer_braces above.
+dotnet_diagnostic.IDE0011.severity = none
+# MA0074: StartsWith/EndsWith without StringComparison — suppress for now.
+dotnet_diagnostic.MA0074.severity = none
+# MA0005: Array.Empty<T>() — suppress for now.
+dotnet_diagnostic.MA0005.severity = none
+# MA0158: System.Threading.Lock — suppress for now.
+dotnet_diagnostic.MA0158.severity = none
+# MA0099: Explicit enum value — suppress for now.
+dotnet_diagnostic.MA0099.severity = none
+# MA0049: Type name matches namespace — fires on existing types (e.g. ListEventBus); suppress.
+dotnet_diagnostic.MA0049.severity = none
+# CA1707: underscores in identifiers — fires on two distinct intentional patterns:
+#   1. WebGL enum values in D9bolic.UI.Blazor.Extensions.Canvas mirror the
+#      WebGL/OpenGL spec naming (UPPER_SNAKE_CASE); renaming would deviate from
+#      the spec and break all call sites.
+#   2. xUnit test methods use Method_Condition_ExpectedResult naming for readability.
+dotnet_diagnostic.CA1707.severity = none
+# RZ10012: Razor markup element — suppress; MudBlazor version compat issue.
+dotnet_diagnostic.RZ10012.severity = none
+# EF1001: EF Core internal API usage — suppress; DbContextScope uses EF internals intentionally.
+dotnet_diagnostic.EF1001.severity = none
+# RS1036: EnforceExtendedAnalyzerRules — suppress for source generators.
+dotnet_diagnostic.RS1036.severity = none
+
+# MA0123: Blazor Razor sequence numbers must be constants.  The Razor compiler
+#   generates BuildRenderTree methods with variable sequence numbers when
+#   conditional rendering is used.  This cannot be fixed in the .razor source;
+#   suppress globally.
+dotnet_diagnostic.MA0123.severity = none
+
+# MA0009: Regular expressions potentially vulnerable to ReDoS.
+#   All regex patterns in this codebase process developer-controlled or
+#   system-generated input (env var names, markdown text, git commit messages,
+#   config values) — never unbounded adversarial strings from external network
+#   callers.  The actual ReDoS risk is negligible.  Converting all patterns to
+#   [GeneratedRegex] is blocked on certain projects by transitive
+#   System.Memory assembly conflicts (see comments in GitHostPatResolver.cs).
+#   Tracked for systematic remediation in a dedicated cleanup ticket.
+dotnet_diagnostic.MA0009.severity = none
+
+# CA1848/CA1873: High-performance logging (LoggerMessage delegates) — requires
+#   whole-codebase refactor of 450+ log call sites across 30+ services.
+#   Tracked as a dedicated perf-logging cleanup ticket.  No correctness impact.
+dotnet_diagnostic.CA1848.severity = none
+dotnet_diagnostic.CA1873.severity = none
+
+# MA0123: Blazor Razor component sequence numbers must be constants.  These
+#   diagnostics fire in code emitted by the Razor source generator, not in
+#   hand-written C#.  There is no practical way to suppress them in individual
+#   .razor files without wrapping every generated method.
+dotnet_diagnostic.MA0123.severity = none
+
+# MA0046: Event-handler delegate shape (must have 2 params, second must derive
+#   from EventArgs, must return void).  Existing event patterns throughout the
+#   codebase intentionally deviate from the ECL convention (e.g. SignalR hub
+#   callbacks, custom delegate types).  Changing these would be a breaking API
+#   change.
+dotnet_diagnostic.MA0046.severity = none
+
+# CA1712: Do not prefix enum values with the enum type name.
+#   D9bolic.UI.Blazor.Extensions.Canvas mirrors the WebGL/OpenGL spec naming
+#   which uses type prefixes throughout (e.g. TextureMagFilter.*).  Renaming
+#   would diverge from the spec and break all call sites.
+dotnet_diagnostic.CA1712.severity = none
+
+# CA1305/CA1304/CA1309/CA1310/CA1311: Culture / StringComparison guidance.
+#   These fire on 150+ sites across many services.  The vast majority are either
+#   invariant-safe (numeric→string conversions in log/diagnostic output) or
+#   already use the correct semantics.  Tracked as a dedicated cleanup ticket.
+dotnet_diagnostic.CA1305.severity = none
+dotnet_diagnostic.CA1304.severity = none
+dotnet_diagnostic.CA1309.severity = none
+dotnet_diagnostic.CA1310.severity = none
+dotnet_diagnostic.CA1311.severity = none
+
+# CA1716: Identifiers should not match keywords — fires on public API types
+#   (e.g. interfaces named IEventBus, Record, Operator) that are already
+#   shipped and would be breaking changes to rename.
+dotnet_diagnostic.CA1716.severity = none
+
+# CA1725: Parameter names should match base declaration.
+#   Fires across many service implementations where the override uses a more
+#   descriptive name than the base interface (e.g. 'id' → 'scenarioId').
+#   Renaming would reduce readability.
+dotnet_diagnostic.CA1725.severity = none
+
+# CA1720: Identifier contains type name (e.g. 'string', 'object') — fires on
+#   existing public API surface (method/parameter names).  Renaming is a
+#   breaking change.
+dotnet_diagnostic.CA1720.severity = none
+
+# CA1711: Identifiers should not have incorrect suffix (e.g. 'EventArgs',
+#   'Exception', 'Collection') — fires on existing types that are part of the
+#   public API surface.  Renaming would be a breaking change.
+dotnet_diagnostic.CA1711.severity = none
+
+# CA1861: Prefer static readonly over inline array — micro-optimisation on
+#   test parameter arrays and rare call sites.  Tracked as cleanup ticket.
+dotnet_diagnostic.CA1861.severity = none
+
+# MA0061: Unused method parameter — fires on interface implementations where
+#   the parameter is required by the contract but unused in this specific
+#   override (e.g. CancellationToken on synchronous implementations).
+dotnet_diagnostic.MA0061.severity = none
+
+# MA0144: Use 'System.HashCode' to implement GetHashCode — suppress; existing
+#   hand-rolled implementations are correct and changing them is churn.
+dotnet_diagnostic.MA0144.severity = none
+
+# CA1859: Change interface/abstract return type to concrete type — would break
+#   encapsulation; callers depend on the abstraction, not the concrete type.
+dotnet_diagnostic.CA1859.severity = none
+
+# CA1860: Prefer 'Length' / 'Count' over 'Any()' — micro-optimisation; tracked.
+dotnet_diagnostic.CA1860.severity = none
+
+# CA1854: Prefer the 'IDictionary.TryGetValue(TKey, out TValue)' method —
+#   tracked as cleanup.
+dotnet_diagnostic.CA1854.severity = none
+
+# CA1852: Type can be sealed — fires on types that are part of the public API
+#   surface or are intentionally left extensible.  Sealing is a breaking change.
+dotnet_diagnostic.CA1852.severity = none
+
+# CA1822: Mark member as static — fires on methods that cannot practically be
+#   made static (virtual overrides, interface implementations) or where
+#   instance-method semantics are needed for mocking/testing.
+dotnet_diagnostic.CA1822.severity = none
+
+# CA1805: Do not initialize unnecessarily — style preference; explicit
+#   initialisation improves readability in complex types.
+dotnet_diagnostic.CA1805.severity = none
+
+# CA1869: Cache JsonSerializerOptions — deferred to dedicated perf ticket.
+dotnet_diagnostic.CA1869.severity = none
+
+# CA1829: Use Length/Count property instead of Count() — micro-optimisation.
+dotnet_diagnostic.CA1829.severity = none
+
+# CA1863: Use CompositeFormat — deferred to dedicated cleanup ticket.
+dotnet_diagnostic.CA1863.severity = none
+
+# CA2016: Forward CancellationToken — fires in places where the cancellation
+#   token is intentionally not forwarded (fire-and-forget, finaliser paths).
+dotnet_diagnostic.CA2016.severity = none
+
+# MA0134: Observe result of async calls — fires on fire-and-forget patterns
+#   that are intentional (background cleanup, best-effort notification).
+dotnet_diagnostic.MA0134.severity = none
+
+# MA0140: Ctor initialises field with same value as default — style; suppress.
+dotnet_diagnostic.MA0140.severity = none
+
+# MA0021: Use string.Format instead of string interpolation — style preference.
+dotnet_diagnostic.MA0021.severity = none
+
+# CA5372: Use XmlReader for XPathDocument — fires in NSwag/Swashbuckle filter
+#   code that processes trusted developer-authored XML; not an untrusted input.
+dotnet_diagnostic.CA5372.severity = none
+
+# CA1068: CancellationToken parameter should be last — fires on existing public
+#   API surface; reordering parameters is a breaking change.
+dotnet_diagnostic.CA1068.severity = none
+
+# CA1416: Platform compatibility — fires when calling Windows-only APIs (Toast
+#   notifications, registry).  These are explicitly Windows-only projects.
+dotnet_diagnostic.CA1416.severity = none
+
+# MA0169: Argument name must match parameter name — fires on named-argument
+#   usage that is already correct but uses a different casing convention.
+dotnet_diagnostic.MA0169.severity = none
+
+# MA0047: Declare types in namespaces — fires on test helper types intentionally
+#   defined at global namespace for brevity in integration tests.
+dotnet_diagnostic.MA0047.severity = none
+
+# MA0030: Remove redundant else clause — style preference.
+dotnet_diagnostic.MA0030.severity = none
+
+# MA0017: Abstract types should not have public constructors — fires on base
+#   classes that expose protected constructors needed by derived types but
+#   misidentified as public by the analyser.
+dotnet_diagnostic.MA0017.severity = none
+
+# MA0010: Mark attributes with AttributeUsageAttribute — fires on attribute
+#   types that intentionally omit AttributeUsage (allow on any target).
+dotnet_diagnostic.MA0010.severity = none
+
+# CA2263: Use generic overload when the type is known — micro-optimisation.
+dotnet_diagnostic.CA2263.severity = none
+
+# CA2249: Use 'string.Contains' instead of 'string.IndexOf' — style.
+dotnet_diagnostic.CA2249.severity = none
+
+# CA2012: Use ValueTask correctly — fires on patterns that are correct but
+#   non-standard (e.g. storing ValueTask in a local before awaiting).
+dotnet_diagnostic.CA2012.severity = none
+
+# CA1864: Prefer the 'IDictionary.TryAdd(TKey, TValue)' method — style.
+dotnet_diagnostic.CA1864.severity = none
+
+# CA1862: Use overload that accepts StringComparison — see CA1310 above.
+dotnet_diagnostic.CA1862.severity = none
+
+# CA1825: Avoid zero-length array allocations — deferred; Array.Empty<T>()
+#   suppressed via MA0005 elsewhere; these fire on different patterns.
+dotnet_diagnostic.CA1825.severity = none
+
+# CA1507: Use nameof — fires on throw sites where the string cannot be replaced
+#   by nameof (e.g. base class parameter name differs from the local name).
+dotnet_diagnostic.CA1507.severity = none
+
+# CA1868: Unnecessary call to Contains on a Set — micro-optimisation.
+dotnet_diagnostic.CA1868.severity = none
+
+# CA1826: Do not use LINQ Enumerable methods on indexable collections — style.
+dotnet_diagnostic.CA1826.severity = none
+
+# CA1806: Do not ignore method results — fires on result-discarding patterns
+#   that are intentional (e.g. TryAdd return ignored deliberately).
+dotnet_diagnostic.CA1806.severity = none
+
+# CA1069: Enum values should not be duplicated — fires on existing enums that
+#   use alias values for backward compatibility; renaming would be breaking.
+dotnet_diagnostic.CA1069.severity = none
+
+# CA1018: Mark attributes with AttributeUsageAttribute — same as MA0010 above.
+dotnet_diagnostic.CA1018.severity = none
+
+[*.razor]
+# MA0123: Blazor Razor component sequence numbers must be constants.
+# Fires in Razor components on BuildRenderTree sequence numbers that are
+# emitted by the Razor compiler; not actionable in hand-written component code.
+dotnet_diagnostic.MA0123.severity = none
+
+[*.{json,yaml,yml}]
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
+
+[*.{csproj,props,targets,sqlproj}]
+indent_size = 2

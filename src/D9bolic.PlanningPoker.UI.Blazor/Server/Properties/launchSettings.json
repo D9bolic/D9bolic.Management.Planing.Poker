@@ -1,0 +1,12 @@
+{
+  "profiles": {
+    "D9bolic.PlanningPoker.UI.Blazor.Server": {
+      "commandName": "Project",
+      "launchBrowser": true,
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      },
+      "applicationUrl": "https://localhost:53403;http://localhost:53404"
+    }
+  }
+}

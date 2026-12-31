@@ -1,0 +1,39 @@
+trigger:
+  branches:
+    include:
+      - develop
+    include:
+      - src/D9bolic.PlanningPoker.API/**
+      - src/D9bolic.PlanningPoker.API.Client/**
+      - Management.Planing.Poker.sln
+variables:
+  artifactName: planningpoker-api
+
+# Local mode: build and deploy both run on the self-hosted Local agent (dev PC).
+# The PP API (REST + EstimationCompletedHub, https://localhost:7930) is installed/updated as a
+# Windows service under C:\Work\Other\Work\PlanningPoker\API, next to the local PP DB and Scope.
+# Machine-specific config lives in appsettings.local.json next to the executable (preserved by
+# the deploy template's robocopy /XF). The voting hub and voter page run inside Developer UI on
+# the VM and are deployed by developer-ui.yml.
+jobs:
+  - job: Build
+    displayName: 'Build d9bolic-planningpoker-api (Local)'
+    pool:
+      name: Local
+    steps:
+      - template: templates/build-publish-hosted.yml
+        parameters:
+          projectPath: 'src/D9bolic.PlanningPoker.API/D9bolic.PlanningPoker.API.csproj'
+          artifactName: $(artifactName)
+
+  - job: Deploy
+    displayName: 'Deploy d9bolic-planningpoker-api (Local)'
+    dependsOn: Build
+    pool:
+      name: Local
+    steps:
+      - template: templates/build-deploy-windows-service.yml
+        parameters:
+          artifactName: $(artifactName)
+          serviceName: 'D9bolic.PlanningPoker.API'
+          deployDir: 'C:\Work\Other\Work\PlanningPoker\API'

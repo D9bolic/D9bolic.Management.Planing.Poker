@@ -1,0 +1,44 @@
+<Project>
+  <!--
+    Applies only to *.Tests projects (unit and integration).
+    Place this file under tests/ so MSBuild picks it up for any project
+    whose path traverses this directory, OR reference it from the project.
+    The condition below acts as a safety net for any stray includes.
+  -->
+
+  <!-- Inherit shared defaults from the repo root Directory.Build.props. -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+  <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('.Tests')) Or $(MSBuildProjectName.EndsWith('.IntegrationTests'))">
+    <IsTestProject>true</IsTestProject>
+    <!-- Ensure coverlet can instrument the assembly -->
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <!-- CA1707: underscores in member names — xUnit convention uses
+         Method_Condition_ExpectedResult naming; suppress in all test projects. -->
+    <NoWarn>$(NoWarn);CA1707</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup Condition="$(MSBuildProjectName.EndsWith('.Tests')) Or $(MSBuildProjectName.EndsWith('.IntegrationTests'))">
+    <!-- Test host -->
+    <PackageReference Include="Microsoft.NET.Test.Sdk"  />
+
+    <!-- xUnit v2 -->
+    <PackageReference Include="xunit"  />
+    <PackageReference Include="xunit.runner.visualstudio" >
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+
+    <!-- Mocking -->
+    <PackageReference Include="Moq"  />
+    <PackageReference Include="Moq.AutoMock"  />
+
+    <!-- Assertions -->
+    <PackageReference Include="AwesomeAssertions"  />
+
+    <!-- Coverage -->
+    <PackageReference Include="coverlet.collector" >
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+</Project>

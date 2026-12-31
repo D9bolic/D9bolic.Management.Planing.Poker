@@ -1,0 +1,170 @@
+@page "/poker"
+@using Microsoft.AspNetCore.Components.Authorization
+@using D9bolic.PlanningPoker.Voting.Contracts
+@using D9bolic.PlanningPoker.UI.Blazor.Client.Components.Session
+@using D9bolic.PlanningPoker.UI.Blazor.Client.Services
+@inject IJSRuntime _js
+@inject AuthenticationStateProvider AuthStateProvider
+@inject IPlanningPokerHubService Hub
+@implements IAsyncDisposable
+
+<PageTitle>Planning Poker</PageTitle>
+
+<CascadingAuthenticationState>
+    <AuthorizeView>
+        <Authorized>
+            @if (_isMobile)
+            {
+                @* Mobile: tab-based layout to avoid stacked narrow panels *@
+                <MudTabs @bind-ActivePanelIndex="_activeTab" Elevation="2" Rounded="true" ApplyEffectsToContainer="true" Class="mt-2">
+                    @if (_isSessionRunner)
+                    {
+                        <MudTabPanel Text="Tickets" Icon="@Icons.Material.Filled.Assignment">
+                            @* Every session-runner (Admin or Lead) uses the per-owner Mine
+                               queue — the global queue is retired so nobody sees another
+                               owner's tickets (spec D9). *@
+                            <TicketListPanel UseGlobalQueue="false" />
+                        </MudTabPanel>
+                    }
+                    <MudTabPanel Text="Session" Icon="@Icons.Material.Filled.Casino">
+                        <EstimationSessionPanel Ticket="_selectedTicket"
+                                                IsAdmin="_isAdmin"
+                                                IsLead="_isLead"
+                                                IsMobile="true" />
+                    </MudTabPanel>
+                </MudTabs>
+            }
+            else
+            {
+                @* Desktop: two-column grid — ticket list on the left, session panel on the right *@
+                <MudGrid>
+                    @if (_isSessionRunner)
+                    {
+                        <MudItem xs="12" sm="4">
+                            @* Every session-runner (Admin or Lead) uses the per-owner Mine
+                               queue — the global queue is retired so nobody sees another
+                               owner's tickets (spec D9). *@
+                            <TicketListPanel UseGlobalQueue="false" />
+                        </MudItem>
+                    }
+                    <MudItem xs="12" sm="@(_isSessionRunner ? 8 : 12)">
+                        <EstimationSessionPanel Ticket="_selectedTicket"
+                                                IsAdmin="_isAdmin"
+                                                IsLead="_isLead"
+                                                IsMobile="false" />
+                    </MudItem>
+                </MudGrid>
+            }
+        </Authorized>
+        <NotAuthorized>
+            <MudText Typo="Typo.body1" Class="pa-4">Please sign in to join the session.</MudText>
+        </NotAuthorized>
+    </AuthorizeView>
+</CascadingAuthenticationState>
+
+@code {
+    private SessionTicketDto? _selectedTicket;
+    private bool _isAdmin;
+
+    /// <summary>
+    /// <c>true</c> when the current user holds the Lead role.  A Lead gets the same
+    /// session-runner capability as Admin (ticket-list panel + reveal/save/restart)
+    /// but only for their own tickets (spec D9).
+    /// </summary>
+    private bool _isLead;
+
+    private bool _isSessionRunner => _isAdmin || _isLead;
+
+    private int _activeTab;
+
+    private bool _isMobile;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        _isAdmin = authState.User.IsInRole("Admin");
+        _isLead = authState.User.IsInRole("Lead");
+
+        Hub.OnTicketSelected += HandleTicketSelected;
+        Hub.OnOpenSessions += HandleOpenSessions;
+
+        try
+        {
+            await Hub.ConnectAsync();
+        }
+        catch
+        {
+            return;
+        }
+
+        if (_selectedTicket is null && Hub.OpenSessions.Count > 0)
+            SelectTicket(Hub.OpenSessions[0]);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            var width = await _js.InvokeAsync<int>("eval", "window.innerWidth");
+            var mobile = width < 600;
+            if (mobile != _isMobile)
+            {
+                _isMobile = mobile;
+                StateHasChanged();
+            }
+        }
+
+        await base.OnAfterRenderAsync(firstRender);
+    }
+
+    /// <summary>
+    /// A runner opened a session: everyone in the lobby switches to it. Ticket info and the
+    /// T-shirt deck come with the event, so no REST call is needed.
+    /// </summary>
+    private Task HandleTicketSelected(SessionTicketDto ticket)
+    {
+        return InvokeAsync(() =>
+        {
+            SelectTicket(ticket);
+            StateHasChanged();
+        });
+    }
+
+    /// <summary>
+    /// Keeps the selected ticket info current and, for late joiners with nothing selected,
+    /// picks the first open session.
+    /// </summary>
+    private Task HandleOpenSessions(IReadOnlyList<SessionTicketDto> openSessions)
+    {
+        return InvokeAsync(() =>
+        {
+            if (_selectedTicket is null)
+            {
+                if (openSessions.Count > 0)
+                    SelectTicket(openSessions[0]);
+            }
+            else if (openSessions.FirstOrDefault(session => session.TicketId == _selectedTicket.TicketId) is { } refreshedTicket)
+            {
+                _selectedTicket = refreshedTicket;
+            }
+
+            StateHasChanged();
+        });
+    }
+
+    private void SelectTicket(SessionTicketDto ticket)
+    {
+        var isNewTicket = _selectedTicket?.TicketId != ticket.TicketId;
+        _selectedTicket = ticket;
+        if (isNewTicket && _isMobile)
+            _activeTab = _isSessionRunner ? 1 : 0;
+    }
+
+    /// <summary>Unsubscribes from the hub and closes the hub connection owned by this page.</summary>
+    public async ValueTask DisposeAsync()
+    {
+        Hub.OnTicketSelected -= HandleTicketSelected;
+        Hub.OnOpenSessions -= HandleOpenSessions;
+        await Hub.DisposeAsync();
+    }
+}

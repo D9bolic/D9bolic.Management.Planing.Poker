@@ -1,0 +1,92 @@
+parameters:
+  - name: projectPath
+    type: string
+  - name: artifactName
+    type: string
+  - name: buildConfiguration
+    type: string
+    default: Release
+  - name: skipCheckoutAndSdk
+    type: boolean
+    default: false
+  # Publish profile (Properties/PublishProfiles/<name>.pubxml). Leave empty for
+  # a portable framework-dependent publish (Windows-deployed services). Set to
+  # 'Azure' for VM/systemd services: that profile is self-contained linux-x64,
+  # so the publish emits the native Linux apphost (extensionless ELF + bundled
+  # runtime) that systemd ExecStart launches directly — the VM has no .NET
+  # runtime installed by design (see scripts/vm-bootstrap.md).
+  - name: publishProfile
+    type: string
+    default: ''
+  # Blazor WebAssembly projects take an implicit PackageReference on the SDK-band
+  # pack Microsoft.NET.Sdk.WebAssembly.Pack. On a dev machine that pack resolves
+  # from the SDK's bundled library-packs folder, whose .nupkg bytes differ from the
+  # copy on nuget.org — so the contentHash recorded in the committed
+  # packages.lock.json can never match what a hosted agent downloads from the feed,
+  # and restore dies with NU1403 ("package is different than the last restore").
+  # Set this to true for pipelines that publish a WASM client on a hosted agent:
+  # restore re-evaluates the graph and rewrites the hashes in its own workspace
+  # copy of the lock file (the committed one is untouched).
+  - name: restoreForceEvaluate
+    type: boolean
+    default: false
+
+# Runs on Microsoft-hosted Azure Pipelines pool — does the heavy lifting
+# (restore/build/publish) so self-hosted VM/Local agents only do deploy.
+# Caller declares `pool: { vmImage: ubuntu-latest }` (or windows-latest).
+steps:
+  - ${{ if not(parameters.skipCheckoutAndSdk) }}:
+    - checkout: self
+      clean: true
+
+    - task: UseDotNet@2
+      displayName: 'Use .NET 10 SDK'
+      inputs:
+        packageType: sdk
+        version: '10.0.x'
+
+  # Portable (profile-less) path — unchanged behaviour for Windows-deployed
+  # services. SkipServiceCommands=true skips dev-machine-only MSBuild targets
+  # that invoke install.bat/uninstall.bat and swagger tofile — those need a
+  # TTY / dev tools and break on hosted agents.
+  - ${{ if eq(parameters.publishProfile, '') }}:
+    - script: >
+        dotnet restore "${{ parameters.projectPath }}"
+        -p:RestoreForceEvaluate=${{ parameters.restoreForceEvaluate }}
+      displayName: 'dotnet restore'
+
+    - script: >
+        dotnet build "${{ parameters.projectPath }}"
+        -c ${{ parameters.buildConfiguration }}
+        --no-restore
+        -p:SkipServiceCommands=true
+      displayName: 'dotnet build'
+
+    - script: >
+        dotnet publish "${{ parameters.projectPath }}"
+        -c ${{ parameters.buildConfiguration }}
+        -o "$(Build.ArtifactStagingDirectory)/publish"
+        --no-build
+        -p:SkipServiceCommands=true
+      displayName: 'dotnet publish'
+
+  # Publish-profile path — the profile (e.g. Azure: self-contained linux-x64)
+  # drives RuntimeIdentifier / SelfContained, so run a single publish that
+  # restores+builds+publishes together (no --no-build) to keep the RID
+  # consistent across all stages.
+  - ${{ if ne(parameters.publishProfile, '') }}:
+    - script: >
+        dotnet publish "${{ parameters.projectPath }}"
+        -c ${{ parameters.buildConfiguration }}
+        -p:PublishProfile=${{ parameters.publishProfile }}
+        -o "$(Build.ArtifactStagingDirectory)/publish"
+        -p:SkipServiceCommands=true
+        -p:RestoreForceEvaluate=${{ parameters.restoreForceEvaluate }}
+      displayName: 'dotnet publish (${{ parameters.publishProfile }})'
+
+  - task: PublishPipelineArtifact@1
+    displayName: 'Publish artifact: ${{ parameters.artifactName }}'
+    inputs:
+      targetPath: '$(Build.ArtifactStagingDirectory)/publish'
+      artifact: '${{ parameters.artifactName }}'
+      publishLocation: 'pipeline'

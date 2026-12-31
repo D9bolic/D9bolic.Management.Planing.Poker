@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <!-- Standard test packages injected by tests/Directory.Build.props (name ends with .Tests) -->
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\D9bolic.PlanningPoker.API\D9bolic.PlanningPoker.API.csproj" />
+  </ItemGroup>
+
+</Project>

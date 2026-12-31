@@ -1,0 +1,88 @@
+@using D9bolic.PlanningPoker.Voting.Contracts
+
+<div class="d-flex flex-wrap gap-2 pa-2">
+    @if (Type == EstimationType.TShirt)
+    {
+        @* T-Shirt size buttons: rendered from the injected size list *@
+        @foreach (var size in TShirtSizes)
+        {
+            var sizeValue = string.IsNullOrEmpty(size.Name) ? size.DisplayName ?? string.Empty : size.Name;
+            var sizeLabel = FormatSizeLabel(size);
+            <MudButton Variant="Variant.Filled"
+                       Size="@ButtonSize"
+                       Color="@(SelectedValue == sizeValue ? Color.Success : Color.Default)"
+                       Style="@(SelectedValue == sizeValue ? "background-color:#4caf50!important;color:#fff!important;border:2px solid #2e7d32!important;" : "")"
+                       OnClick="@(() => CastVote(sizeValue))"
+                       aria-label="@sizeLabel"
+                       aria-pressed="@(SelectedValue == sizeValue)">
+                @sizeLabel
+            </MudButton>
+        }
+    }
+    else
+    {
+        @* Fibonacci sequence used for story-point estimation *@
+        @foreach (var value in FibonacciValues)
+        {
+            <MudButton Variant="Variant.Filled"
+                       Size="@ButtonSize"
+                       Color="@(SelectedValue == value ? Color.Success : Color.Default)"
+                       Style="@(SelectedValue == value ? "background-color:#4caf50!important;color:#fff!important;border:2px solid #2e7d32!important;" : "")"
+                       OnClick="@(() => CastVote(value))"
+                       aria-label="@value"
+                       aria-pressed="@(SelectedValue == value)">
+                @value
+            </MudButton>
+        }
+    }
+</div>
+
+@code {
+    /// <summary>Determines which set of buttons is rendered.</summary>
+    [Parameter] public EstimationType Type { get; set; }
+
+    /// <summary>
+    /// T-Shirt size options — only used when <see cref="Type"/> is <see cref="EstimationType.TShirt"/>.
+    /// Taken by the parent from the <see cref="SessionTicketDto"/> the session was opened with.
+    /// </summary>
+    [Parameter] public IReadOnlyList<TShirtSizeDto> TShirtSizes { get; set; } = Array.Empty<TShirtSizeDto>();
+
+    /// <summary>The value currently selected by this user (null = no vote cast yet).</summary>
+    [Parameter] public string? SelectedValue { get; set; }
+
+    /// <summary>Raised when the user clicks a vote button.</summary>
+    [Parameter] public EventCallback<string> OnVote { get; set; }
+
+    /// <summary>
+    /// When <c>true</c>, renders <see cref="Size.Large"/> buttons for thumb-friendly tap
+    /// targets on narrow viewports.  Desktop uses <see cref="Size.Medium"/>.
+    /// </summary>
+    [Parameter] public bool IsMobile { get; set; }
+
+    // Standard Fibonacci planning-poker deck, with "?" for uncertainty.
+    private static readonly IReadOnlyList<string> FibonacciValues =
+        new[] { "1", "2", "3", "5", "8", "13", "20", "?" };
+
+    // Larger tap targets on mobile so thumbs can hit buttons without zooming.
+    private Size ButtonSize => IsMobile ? Size.Large : Size.Medium;
+
+    private Task CastVote(string value) => OnVote.InvokeAsync(value);
+
+    // Render T-Shirt button label as "Display(min-max)" using the configured Jira story-point
+    // range. Falls back to a single number when min == max, and omits the parenthesised range
+    // entirely if both are zero (size not configured for Jira sync).
+    private static string FormatSizeLabel(TShirtSizeDto size)
+    {
+        var displayLabel = string.IsNullOrEmpty(size.DisplayName) ? size.Name : size.DisplayName;
+        var minPoints = size.MinJiraStoryPoints;
+        var maxPoints = size.MaxJiraStoryPoints;
+
+        if (minPoints == 0 && maxPoints == 0)
+            return displayLabel;
+
+        var rangeText = minPoints == maxPoints
+            ? minPoints.ToString()
+            : $"{minPoints}-{maxPoints}";
+        return $"{displayLabel}({rangeText})";
+    }
+}

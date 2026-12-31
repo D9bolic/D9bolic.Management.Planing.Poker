@@ -1,0 +1,9 @@
+<MudNavMenu>
+    <MudNavLink Href="/poker" Icon="@Icons.Material.Filled.Casino">Estimation</MudNavLink>
+    <AuthorizeView Roles="Admin">
+        <MudNavGroup Title="Admin" Expanded="false" Icon="@Icons.Material.Filled.AdminPanelSettings">
+            <MudNavLink Href="/poker/tickets" Icon="@Icons.Material.Filled.FormatListBulleted">Tickets</MudNavLink>
+            <MudNavLink Href="/poker/tshirt-sizes" Icon="@Icons.Material.Filled.Straighten">T-Shirt Sizes</MudNavLink>
+        </MudNavGroup>
+    </AuthorizeView>
+</MudNavMenu>
