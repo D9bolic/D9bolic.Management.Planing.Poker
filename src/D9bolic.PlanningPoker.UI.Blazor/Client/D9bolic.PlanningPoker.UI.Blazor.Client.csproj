@@ -17,8 +17,8 @@
 
     <ItemGroup>
         <ProjectReference Include="..\..\D9bolic.PlanningPoker.UI.Components\D9bolic.PlanningPoker.UI.Components.csproj" />
-        <ProjectReference Include="..\..\..\..\Identity\src\D9bolic.Identity.Client\D9bolic.Identity.Client.csproj" />
-        <ProjectReference Include="..\..\..\..\Components.UI.Blazor\src\D9bolic.UI.Blazor.Controls\D9bolic.UI.Blazor.Controls.csproj" />
+        <ProjectReference Include="..\..\..\Identity\src\D9bolic.Identity.Client\D9bolic.Identity.Client.csproj" />
+        <ProjectReference Include="..\..\..\Components.UI.Blazor\src\D9bolic.UI.Blazor.Controls\D9bolic.UI.Blazor.Controls.csproj" />
     </ItemGroup>
 
     <ItemGroup>

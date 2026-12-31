@@ -15,11 +15,11 @@
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\..\..\Api.Client\src\D9bolic.API.Client.Contracts\D9bolic.API.Client.Contracts.csproj" OutputItemType="Analyzer" />
-        <ProjectReference Include="..\..\..\Api.Client\src\D9bolic.API.Client.Generator.Contracts\D9bolic.API.Client.Generator.Contracts.csproj" OutputItemType="Analyzer" ExcludeAssets="All" PrivateAssets="All" />
-        <ProjectReference Include="..\..\..\Api.Client\src\D9bolic.API.Client.Generator.Serialization.JSON.NewtSoft\D9bolic.API.Client.Generator.Serialization.JSON.NewtSoft.csproj" OutputItemType="Analyzer" ExcludeAssets="All" PrivateAssets="All" />
-        <ProjectReference Include="..\..\..\Api.Client\src\D9bolic.API.Client.Generator.Utils\D9bolic.API.Client.Generator.Utils.csproj" OutputItemType="Analyzer" ExcludeAssets="All" PrivateAssets="All" />
-        <ProjectReference Include="..\..\..\Api.Client\src\D9bolic.API.Client.Generator\D9bolic.API.Client.Generator.csproj" OutputItemType="Analyzer" ExcludeAssets="All" PrivateAssets="All" />
+        <ProjectReference Include="..\..\Api.Client\src\D9bolic.API.Client.Contracts\D9bolic.API.Client.Contracts.csproj" OutputItemType="Analyzer" />
+        <ProjectReference Include="..\..\Api.Client\src\D9bolic.API.Client.Generator.Contracts\D9bolic.API.Client.Generator.Contracts.csproj" OutputItemType="Analyzer" ExcludeAssets="All" PrivateAssets="All" />
+        <ProjectReference Include="..\..\Api.Client\src\D9bolic.API.Client.Generator.Serialization.JSON.NewtSoft\D9bolic.API.Client.Generator.Serialization.JSON.NewtSoft.csproj" OutputItemType="Analyzer" ExcludeAssets="All" PrivateAssets="All" />
+        <ProjectReference Include="..\..\Api.Client\src\D9bolic.API.Client.Generator.Utils\D9bolic.API.Client.Generator.Utils.csproj" OutputItemType="Analyzer" ExcludeAssets="All" PrivateAssets="All" />
+        <ProjectReference Include="..\..\Api.Client\src\D9bolic.API.Client.Generator\D9bolic.API.Client.Generator.csproj" OutputItemType="Analyzer" ExcludeAssets="All" PrivateAssets="All" />
     </ItemGroup>
 
     <ItemGroup>

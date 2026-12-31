@@ -27,12 +27,12 @@
     <ItemGroup>
         <ProjectReference Include="..\D9bolic.PlanningPoker.API.Client\D9bolic.PlanningPoker.API.Client.csproj" />
         <ProjectReference Include="..\D9bolic.PlanningPoker.Voting.Contracts\D9bolic.PlanningPoker.Voting.Contracts.csproj" />
-        <ProjectReference Include="..\..\..\Identity\src\D9bolic.Identity.Client\D9bolic.Identity.Client.csproj" />
-        <ProjectReference Include="..\..\..\Components.UI.Blazor\src\D9bolic.UI.Blazor.Controls\D9bolic.UI.Blazor.Controls.csproj" />
+        <ProjectReference Include="..\..\Identity\src\D9bolic.Identity.Client\D9bolic.Identity.Client.csproj" />
+        <ProjectReference Include="..\..\Components.UI.Blazor\src\D9bolic.UI.Blazor.Controls\D9bolic.UI.Blazor.Controls.csproj" />
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\..\..\Api.Prototyping\src\D9bolic.Generator.Configuration\D9bolic.Generator.Configuration.csproj" OutputItemType="Analyzer" />
+        <ProjectReference Include="..\..\Api.Prototyping\src\D9bolic.Generator.Configuration\D9bolic.Generator.Configuration.csproj" OutputItemType="Analyzer" />
         <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions"  OutputItemType="Analyzer" />
     </ItemGroup>
 

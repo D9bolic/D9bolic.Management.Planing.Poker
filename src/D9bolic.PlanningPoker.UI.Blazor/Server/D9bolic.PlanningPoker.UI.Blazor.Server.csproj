@@ -30,12 +30,12 @@
 
     <ItemGroup>
         <ProjectReference Include="..\Client\D9bolic.PlanningPoker.UI.Blazor.Client.csproj" />
-        <ProjectReference Include="..\..\..\..\Identity\src\D9bolic.Identity.Client\D9bolic.Identity.Client.csproj" />
-        <ProjectReference Include="..\..\..\..\Logging\src\D9bolic.Logging\D9bolic.Logging.csproj" />
+        <ProjectReference Include="..\..\..\Identity\src\D9bolic.Identity.Client\D9bolic.Identity.Client.csproj" />
+        <ProjectReference Include="..\..\..\Logging\src\D9bolic.Logging\D9bolic.Logging.csproj" />
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\..\..\..\Api.Prototyping\src\D9bolic.Generator.Configuration\D9bolic.Generator.Configuration.csproj" OutputItemType="Analyzer" />
+        <ProjectReference Include="..\..\..\Api.Prototyping\src\D9bolic.Generator.Configuration\D9bolic.Generator.Configuration.csproj" OutputItemType="Analyzer" />
         <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions"  OutputItemType="Analyzer" />
     </ItemGroup>
 
