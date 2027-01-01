@@ -1,24 +1,24 @@
 [submodule "Api.Client"]
 	path = Api.Client
-	url = https://github.com/D9bolic/Api.Client.git
+	url = https://github.com/D9bolic/D9bolic.Api.Client.git
 	branch = main
 [submodule "Api.Prototyping"]
 	path = Api.Prototyping
-	url = https://github.com/D9bolic/Api.Prototyping.git
+	url = https://github.com/D9bolic/D9bolic.Api.Prototyping.git
 	branch = main
 [submodule "Components.Database"]
 	path = Components.Database
-	url = https://github.com/D9bolic/Components.Database.git
+	url = https://github.com/D9bolic/D9bolic.Components.Database.git
 	branch = main
 [submodule "Components.UI.Blazor"]
 	path = Components.UI.Blazor
-	url = https://github.com/D9bolic/Components.UI.Blazor.git
+	url = https://github.com/D9bolic/D9bolic.Components.UI.Blazor.git
 	branch = main
 [submodule "Identity"]
 	path = Identity
-	url = https://github.com/D9bolic/Identity.git
+	url = https://github.com/D9bolic/D9bolic.Identity.git
 	branch = main
 [submodule "Logging"]
 	path = Logging
-	url = https://github.com/D9bolic/Logging.git
+	url = https://github.com/D9bolic/D9bolic.Logging.git
 	branch = main
