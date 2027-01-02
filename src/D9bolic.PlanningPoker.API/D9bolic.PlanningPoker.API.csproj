@@ -29,7 +29,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<ProjectReference Include="..\..\Api.Prototyping\src\D9bolic.Generator.Configuration\D9bolic.Generator.Configuration.csproj" OutputItemType="Analyzer" />
+		<PackageReference Include="D9bolic.Generator.Configuration" />
 		<PackageReference Include="Microsoft.Extensions.Configuration.Abstractions"  OutputItemType="Analyzer" />
 		<ProjectReference Include="..\..\Logging\src\D9bolic.Logging\D9bolic.Logging.csproj" />
 		<ProjectReference Include="..\..\Identity\src\D9bolic.Identity.Client\D9bolic.Identity.Client.csproj" />

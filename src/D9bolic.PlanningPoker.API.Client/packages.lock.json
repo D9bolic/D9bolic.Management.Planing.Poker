@@ -2,6 +2,27 @@
   "version": 2,
   "dependencies": {
     "net10.0": {
+      "D9bolic.API.Client.Generator": {
+        "type": "Direct",
+        "requested": "[0.0.2, )",
+        "resolved": "0.0.2",
+        "contentHash": "7JAc0YaOi6ML+xFXHJPmOeDu7MXhsPvlHxHgUR0krjRLuV38BSZSE8+YoIC2LnMhid1s34sKOh/6RY2DWuObzg==",
+        "dependencies": {
+          "D9bolic.API.Client.Contracts": "0.0.2",
+          "D9bolic.API.Client.Generator.Contracts": "0.0.2",
+          "Microsoft.CodeAnalysis.CSharp": "4.9.2"
+        }
+      },
+      "D9bolic.API.Client.Generator.Serialization.JSON.NewtSoft": {
+        "type": "Direct",
+        "requested": "[0.0.3, )",
+        "resolved": "0.0.3",
+        "contentHash": "pWyqCDM0vQzmn1zZZ590va4BmRfYqdyZ9fHKdri7AI936h96DKp/js1FwL3qVCjCDLvAk8gPCYuOkK9J1iEh2w==",
+        "dependencies": {
+          "D9bolic.API.Client.Generator.Contracts": "0.0.2",
+          "Microsoft.CodeAnalysis.CSharp": "4.9.2"
+        }
+      },
       "Meziantou.Analyzer": {
         "type": "Direct",
         "requested": "[3.0.136, )",
@@ -32,6 +53,16 @@
         "resolved": "4.15.0",
         "contentHash": "E8fu71Y+vzhniJKy1K13Rzwm8Vjcj7CDFBpflqncKUZfc3SzuF0kMBiyMmgXNPkjWTdE3Z+30HlGgYjHONZY/Q=="
       },
+      "D9bolic.API.Client.Contracts": {
+        "type": "Transitive",
+        "resolved": "0.0.2",
+        "contentHash": "9G90FKEDbIbUZegZvMQMN+NXE1XLWHg5CEKKrK0YoLmlCJ8ciJsa93y5eWoex5epQOJYngq2VhOmmsq1eWmtng=="
+      },
+      "D9bolic.API.Client.Generator.Contracts": {
+        "type": "Transitive",
+        "resolved": "0.0.2",
+        "contentHash": "7tXxZHis1fnfRSLuJRmVUec9zMssnmrhgKWK+N2CHgqtn2rQP1dzQUNQ6q8UNgcayNCglc+RqazVLB/FI1rlUA=="
+      },
       "Microsoft.CodeAnalysis.Common": {
         "type": "Transitive",
         "resolved": "4.9.2",
@@ -40,32 +71,11 @@
           "Microsoft.CodeAnalysis.Analyzers": "3.3.4"
         }
       },
-      "d9bolic.api.client.contracts": {
-        "type": "Project"
-      },
-      "D9bolic.API.Client.Generator": {
-        "type": "Project",
-        "dependencies": {
-          "D9bolic.API.Client.Contracts": "[1.0.0, )",
-          "D9bolic.API.Client.Generator.Contracts": "[1.0.0, )",
-          "Microsoft.CodeAnalysis.CSharp": "[4.9.2, )"
-        }
-      },
-      "D9bolic.API.Client.Generator.contracts": {
-        "type": "Project"
-      },
-      "D9bolic.API.Client.Generator.serialization.json.newtsoft": {
-        "type": "Project",
-        "dependencies": {
-          "D9bolic.API.Client.Generator.Contracts": "[1.0.0, )",
-          "Microsoft.CodeAnalysis.CSharp": "[4.9.2, )"
-        }
-      },
-      "D9bolic.API.Client.Generator.utils": {
-        "type": "Project",
-        "dependencies": {
-          "Microsoft.CodeAnalysis.CSharp": "[4.9.2, )"
-        }
+      "Microsoft.CodeAnalysis.Analyzers": {
+        "type": "CentralTransitive",
+        "requested": "[3.3.4, )",
+        "resolved": "3.3.4",
+        "contentHash": "AxkxcPR+rheX0SmvpLVIGLhOUXAKG56a64kV9VQZ4y9gR9ZmPXnqZvHJnmwLSwzrEP6junUF11vuc+aqo5r68g=="
       },
       "Microsoft.CodeAnalysis.CSharp": {
         "type": "CentralTransitive",

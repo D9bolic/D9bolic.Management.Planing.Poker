@@ -184,4 +184,11 @@
     <PackageVersion Include="Yarp.ReverseProxy" Version="2.3.0" />
   </ItemGroup>
 
+
+  <!-- D9bolic packages (replaced from ProjectReference, 0.0.2) -->
+  <ItemGroup>
+    <PackageVersion Include="D9bolic.API.Client.Generator" Version="0.0.2" />
+    <PackageVersion Include="D9bolic.API.Client.Generator.Serialization.JSON.NewtSoft" Version="0.0.3" />
+    <PackageVersion Include="D9bolic.Generator.Configuration" Version="0.0.3" />
+  </ItemGroup>
 </Project>
